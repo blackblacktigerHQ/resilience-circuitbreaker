@@ -42,6 +42,12 @@ public final class StateStoreSupport {
         return CircuitBreakerStateMachine.updateAfterFailure(snapshot, config, duration, clockProvider.now());
     }
 
+    public static HalfOpenTrialResult tryAcquireHalfOpenTrial(
+            CircuitBreakerStateSnapshot snapshot,
+            CircuitBreakerConfig config) {
+        return CircuitBreakerStateMachine.tryAcquireHalfOpenTrial(snapshot, config);
+    }
+
     public static CircuitBreakerStateSnapshot applyHalfOpenTrial(
             CircuitBreakerStateSnapshot snapshot,
             CircuitBreakerConfig config) {

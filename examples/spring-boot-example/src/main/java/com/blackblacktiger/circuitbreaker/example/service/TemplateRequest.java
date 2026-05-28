@@ -1,4 +1,8 @@
 package com.blackblacktiger.circuitbreaker.example.service;
 
-public record TemplateRequest(String tenantId, String templateId) {
+import jakarta.validation.constraints.NotBlank;
+
+public record TemplateRequest(
+        @NotBlank String tenantId,
+        @NotBlank String templateId) {
 }

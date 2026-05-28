@@ -223,6 +223,67 @@ public final class CircuitBreakerConfig {
         return false;
     }
 
+    @Override
+    public boolean equals(Object object) {
+        if (this == object) {
+            return true;
+        }
+        if (!(object instanceof CircuitBreakerConfig other)) {
+            return false;
+        }
+        return eventPublishingEnabled == other.eventPublishingEnabled
+                && failureThresholdCount == other.failureThresholdCount
+                && minimumNumberOfCalls == other.minimumNumberOfCalls
+                && slidingWindowSizeInCalls == other.slidingWindowSizeInCalls
+                && failureRateThresholdPercent == other.failureRateThresholdPercent
+                && halfOpenMaxCallsCount == other.halfOpenMaxCallsCount
+                && halfOpenSuccessThresholdCount == other.halfOpenSuccessThresholdCount
+                && slowCallRateThresholdPercent == other.slowCallRateThresholdPercent
+                && Objects.equals(resourceKey, other.resourceKey)
+                && mode == other.mode
+                && Objects.equals(openStateDuration, other.openStateDuration)
+                && Objects.equals(slowCallThreshold, other.slowCallThreshold)
+                && Objects.equals(permittedExceptions, other.permittedExceptions)
+                && Objects.equals(ignoredExceptions, other.ignoredExceptions);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(
+                resourceKey,
+                mode,
+                failureThresholdCount,
+                minimumNumberOfCalls,
+                slidingWindowSizeInCalls,
+                failureRateThresholdPercent,
+                openStateDuration,
+                halfOpenMaxCallsCount,
+                halfOpenSuccessThresholdCount,
+                slowCallThreshold,
+                slowCallRateThresholdPercent,
+                permittedExceptions,
+                ignoredExceptions,
+                eventPublishingEnabled);
+    }
+
+    @Override
+    public String toString() {
+        return "CircuitBreakerConfig{"
+                + "resourceKey=" + resourceKey
+                + ", mode=" + mode
+                + ", failureThresholdCount=" + failureThresholdCount
+                + ", minimumNumberOfCalls=" + minimumNumberOfCalls
+                + ", slidingWindowSizeInCalls=" + slidingWindowSizeInCalls
+                + ", failureRateThresholdPercent=" + failureRateThresholdPercent
+                + ", openStateDurationInSecs=" + openStateDurationInSecs()
+                + ", halfOpenMaxCallsCount=" + halfOpenMaxCallsCount
+                + ", halfOpenSuccessThresholdCount=" + halfOpenSuccessThresholdCount
+                + ", slowCallThresholdInSecs=" + slowCallThresholdInSecs()
+                + ", slowCallRateThresholdPercent=" + slowCallRateThresholdPercent
+                + ", eventPublishingEnabled=" + eventPublishingEnabled
+                + '}';
+    }
+
     private static Set<Class<? extends Throwable>> copyExceptionSet(Set<Class<? extends Throwable>> source) {
         return Collections.unmodifiableSet(new LinkedHashSet<>(source));
     }
@@ -403,7 +464,43 @@ public final class CircuitBreakerConfig {
 
         /** Builds an immutable {@link CircuitBreakerConfig}. */
         public CircuitBreakerConfig build() {
+            validate();
             return new CircuitBreakerConfig(this);
+        }
+
+        private void validate() {
+            requireAtLeast(failureThresholdCount, 1, "failureThresholdCount");
+            requireAtLeast(minimumNumberOfCalls, 1, "minimumNumberOfCalls");
+            requireAtLeast(slidingWindowSizeInCalls, 1, "slidingWindowSizeInCalls");
+            requirePercent(failureRateThresholdPercent, "failureRateThresholdPercent");
+            requireAtLeast(halfOpenMaxCallsCount, 1, "halfOpenMaxCallsCount");
+            requireAtLeast(halfOpenSuccessThresholdCount, 1, "halfOpenSuccessThresholdCount");
+            requirePercent(slowCallRateThresholdPercent, "slowCallRateThresholdPercent");
+            requireNonNegativeDuration(openStateDuration, "openStateDuration");
+            requireNonNegativeDuration(slowCallThreshold, "slowCallThreshold");
+            if (halfOpenSuccessThresholdCount > halfOpenMaxCallsCount) {
+                throw new IllegalArgumentException(
+                        "halfOpenSuccessThresholdCount must be <= halfOpenMaxCallsCount");
+            }
+        }
+
+        private static void requireAtLeast(int value, int minimum, String fieldName) {
+            if (value < minimum) {
+                throw new IllegalArgumentException(fieldName + " must be >= " + minimum);
+            }
+        }
+
+        private static void requirePercent(int value, String fieldName) {
+            if (value < 0 || value > 100) {
+                throw new IllegalArgumentException(fieldName + " must be between 0 and 100");
+            }
+        }
+
+        private static void requireNonNegativeDuration(Duration duration, String fieldName) {
+            Objects.requireNonNull(duration, fieldName);
+            if (duration.isNegative()) {
+                throw new IllegalArgumentException(fieldName + " must not be negative");
+            }
         }
     }
 }

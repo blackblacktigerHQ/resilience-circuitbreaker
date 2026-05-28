@@ -5,7 +5,7 @@ import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
 /**
  * Thrown in LIVE mode when a call is blocked because the circuit is open.
  */
-public class CircuitBreakerOpenException extends RuntimeException {
+public final class CircuitBreakerOpenException extends RuntimeException {
 
     private final ResourceKey resourceKey;
     private final String reason;

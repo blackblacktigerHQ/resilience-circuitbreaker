@@ -1,0 +1,46 @@
+{
+  "properties": [
+    {
+      "name": "resilience.circuitbreaker.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether circuit breaker auto-configuration is active.",
+      "defaultValue": true
+    },
+    {
+      "name": "resilience.circuitbreaker.store-type",
+      "type": "com.blackblacktiger.circuitbreaker.spring.CircuitBreakerProperties$StoreType",
+      "description": "State store backend: in-memory or Redis.",
+      "defaultValue": "memory"
+    },
+    {
+      "name": "resilience.circuitbreaker.defaults.failure-threshold-count",
+      "type": "java.lang.Integer",
+      "description": "Absolute failure count that opens the circuit while CLOSED.",
+      "defaultValue": 5
+    },
+    {
+      "name": "resilience.circuitbreaker.defaults.open-state-duration-in-secs",
+      "type": "java.lang.Long",
+      "description": "Seconds the circuit remains OPEN before HALF_OPEN.",
+      "defaultValue": 60
+    },
+    {
+      "name": "resilience.circuitbreaker.redis.url",
+      "type": "java.lang.String",
+      "description": "Redis URL used when store-type is redis.",
+      "defaultValue": "redis://localhost:6379"
+    },
+    {
+      "name": "resilience.circuitbreaker.health.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether the circuitBreaker health indicator is registered.",
+      "defaultValue": true
+    },
+    {
+      "name": "resilience.circuitbreaker.metrics.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether Micrometer metrics are recorded for circuit breaker events.",
+      "defaultValue": true
+    }
+  ]
+}

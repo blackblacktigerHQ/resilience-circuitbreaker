@@ -181,12 +181,36 @@ registry.get(key).execute(() -> client.sendMessage(request));
 
 ### Spring setup
 
-Import `CircuitBreakerAutoConfiguration` and customize thresholds on the auto-configured
-repository (do not declare a second `circuitBreakerConfigRepository` bean):
+Add the Spring Boot starter (auto-configuration is discovered automatically):
+
+```xml
+<dependency>
+    <groupId>com.blackblacktiger</groupId>
+    <artifactId>resilience-circuitbreaker-spring-boot-starter</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+</dependency>
+```
+
+Configure global defaults in `application.yml`:
+
+```yaml
+resilience:
+  circuitbreaker:
+    enabled: true
+    store-type: memory   # or redis
+    defaults:
+      failure-threshold-count: 5
+      minimum-number-of-calls: 10
+      open-state-duration-in-secs: 60
+    redis:
+      url: redis://localhost:6379
+```
+
+Customize thresholds at runtime on the auto-configured repository (do not declare a second
+`circuitBreakerConfigRepository` bean unless you replace the default with `@Primary`):
 
 ```java
 @SpringBootApplication
-@Import(CircuitBreakerAutoConfiguration.class)
 public class Application { ... }
 
 @Configuration
@@ -204,6 +228,35 @@ class DemoConfig {
         };
     }
 }
+```
+
+Replace any default bean by providing your own and marking it `@Primary`, or set
+`resilience.circuitbreaker.enabled=false` to disable auto-configuration entirely.
+
+### Actuator health and metrics
+
+Add `spring-boot-starter-actuator`. When a `MeterRegistry` is present, the starter
+records event counters (`circuitbreaker.calls.blocked`, `circuitbreaker.calls.success`, etc.)
+and registry gauges (`circuitbreaker.open.count`, `circuitbreaker.known.count`).
+
+Health indicator `circuitBreaker` reports **DEGRADED** when any known circuit is OPEN:
+
+```yaml
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  health:
+    circuitbreaker:
+      enabled: true
+
+resilience:
+  circuitbreaker:
+    health:
+      enabled: true
+    metrics:
+      enabled: true
 ```
 
 `@CircuitProtected(mode = CircuitBreakerMode.DRY_RUN)` overrides the config mode for that

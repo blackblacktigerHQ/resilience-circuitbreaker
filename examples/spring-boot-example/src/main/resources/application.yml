@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: spring-boot-example
+
+server:
+  port: 8080
+
+resilience:
+  circuitbreaker:
+    enabled: true
+    store-type: memory
+    defaults:
+      failure-threshold-count: 5
+      minimum-number-of-calls: 10
+      open-state-duration-in-secs: 60
+    health:
+      enabled: true
+    metrics:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+  health:
+    circuitbreaker:
+      enabled: true

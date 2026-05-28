@@ -24,4 +24,10 @@ public interface CircuitBreakerStateStore {
             Duration duration);
 
     CircuitBreakerStateSnapshot acquireHalfOpenTrial(ResourceKey resourceKey, CircuitBreakerConfig config);
+
+    /**
+     * Atomically attempts to reserve a half-open trial slot.
+     * Returns {@code granted=false} when the circuit is not {@code HALF_OPEN} or the trial limit is reached.
+     */
+    HalfOpenTrialResult tryAcquireHalfOpenTrial(ResourceKey resourceKey, CircuitBreakerConfig config);
 }

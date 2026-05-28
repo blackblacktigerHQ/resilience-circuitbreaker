@@ -55,18 +55,25 @@ final class CircuitBreakerStateMachine {
         };
     }
 
-    static CircuitBreakerStateSnapshot acquireHalfOpenTrial(
+    static HalfOpenTrialResult tryAcquireHalfOpenTrial(
             CircuitBreakerStateSnapshot snapshot,
             CircuitBreakerConfig config) {
         if (snapshot.state() != CircuitBreakerState.HALF_OPEN) {
-            return snapshot;
+            return new HalfOpenTrialResult(false, snapshot);
         }
         if (snapshot.halfOpenAttemptCount() >= config.halfOpenMaxCallsCount()) {
-            return snapshot;
+            return new HalfOpenTrialResult(false, snapshot);
         }
-        return snapshot.toBuilder()
+        CircuitBreakerStateSnapshot updated = snapshot.toBuilder()
                 .halfOpenAttemptCount(snapshot.halfOpenAttemptCount() + 1)
                 .build();
+        return new HalfOpenTrialResult(true, updated);
+    }
+
+    static CircuitBreakerStateSnapshot acquireHalfOpenTrial(
+            CircuitBreakerStateSnapshot snapshot,
+            CircuitBreakerConfig config) {
+        return tryAcquireHalfOpenTrial(snapshot, config).snapshot();
     }
 
     static boolean canAcquireHalfOpenTrial(CircuitBreakerStateSnapshot snapshot, CircuitBreakerConfig config) {
