@@ -3,10 +3,11 @@ package com.blackblacktiger.circuitbreaker.example.web;
 import com.blackblacktiger.circuitbreaker.core.CircuitBreakerRegistry;
 import com.blackblacktiger.circuitbreaker.core.CircuitBreakerState;
 import com.blackblacktiger.circuitbreaker.example.client.SimulatedExternalClient;
-import com.blackblacktiger.circuitbreaker.example.service.FreshdeskTicketService;
+import com.blackblacktiger.circuitbreaker.example.service.DryRunEmailService;
 import com.blackblacktiger.circuitbreaker.example.service.SlackNotificationService;
 import com.blackblacktiger.circuitbreaker.example.service.TemplateExecutionService;
 import com.blackblacktiger.circuitbreaker.example.service.TemplateRequest;
+import com.blackblacktiger.circuitbreaker.example.service.TicketService;
 import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
 import com.blackblacktiger.circuitbreaker.resource.ResourceType;
 import org.springframework.http.HttpStatus;
@@ -27,20 +28,23 @@ public class DemoController {
 
     private final SimulatedExternalClient externalClient;
     private final SlackNotificationService slackService;
+    private final DryRunEmailService dryRunEmailService;
     private final TemplateExecutionService templateService;
-    private final FreshdeskTicketService freshdeskService;
+    private final TicketService ticketService;
     private final CircuitBreakerRegistry registry;
 
     public DemoController(
             SimulatedExternalClient externalClient,
             SlackNotificationService slackService,
+            DryRunEmailService dryRunEmailService,
             TemplateExecutionService templateService,
-            FreshdeskTicketService freshdeskService,
+            TicketService ticketService,
             CircuitBreakerRegistry registry) {
         this.externalClient = externalClient;
         this.slackService = slackService;
+        this.dryRunEmailService = dryRunEmailService;
         this.templateService = templateService;
-        this.freshdeskService = freshdeskService;
+        this.ticketService = ticketService;
         this.registry = registry;
     }
 
@@ -49,7 +53,7 @@ public class DemoController {
         externalClient.setSimulateFailures(enabled);
         return Map.of(
                 "simulateFailures", externalClient.isSimulatingFailures(),
-                "hint", "Call protected endpoints repeatedly while enabled to open the circuit");
+                "hint", "Use /api/email/messages (DRY_RUN) or /api/slack/messages (LIVE) while failures are enabled");
     }
 
     @PostMapping("/slack/messages")
@@ -57,14 +61,23 @@ public class DemoController {
         return Map.of("result", slackService.sendMessage(request.message()));
     }
 
+    @PostMapping("/email/messages")
+    public Map<String, Object> sendEmail(@RequestBody MessageRequest request) {
+        return Map.of(
+                "result", dryRunEmailService.sendEmail(request.message()),
+                "mode", "DRY_RUN",
+                "resourceKey", "GLOBAL:EXTERNAL_API:email.send",
+                "hint", "Check logs for circuit-breaker calibration events; calls are never blocked in DRY_RUN");
+    }
+
     @PostMapping("/templates/execute")
     public Map<String, String> executeTemplate(@RequestBody TemplateRequest request) {
         return Map.of("result", templateService.execute(request));
     }
 
-    @PostMapping("/freshdesk/tickets")
+    @PostMapping("/tickets")
     public Map<String, String> createTicket(@RequestBody TicketRequest request) {
-        return Map.of("result", freshdeskService.createTicket(request.subject()));
+        return Map.of("result", ticketService.createTicket(request.subject()));
     }
 
     @GetMapping("/circuit-breakers/{tenantId}/{resourceType}/{resourceId}/state")
@@ -79,9 +92,9 @@ public class DemoController {
                 "state", state.name());
     }
 
-    @GetMapping("/freshdesk/state")
-    public Map<String, String> freshdeskState() {
-        return Map.of("state", freshdeskService.currentState());
+    @GetMapping("/tickets/state")
+    public Map<String, String> ticketState() {
+        return Map.of("state", ticketService.currentState());
     }
 
     private static ResourceKey buildResourceKey(String tenantId, String resourceType, String resourceId) {

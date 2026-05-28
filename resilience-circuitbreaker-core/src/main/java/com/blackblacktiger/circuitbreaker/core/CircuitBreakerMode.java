@@ -10,7 +10,7 @@ public enum CircuitBreakerMode {
     LIVE,
 
     /**
-     * Never block protected calls; emit events describing what would have happened in LIVE mode.
+     * Never block protected calls. Use to calibrate thresholds from logs and events, then switch to LIVE.
      */
     DRY_RUN
 }

@@ -17,7 +17,7 @@ public class TicketService {
     private final CircuitBreakerRegistry registry;
     private final SimulatedExternalClient externalClient;
 
-    public FreshdeskTicketService(CircuitBreakerRegistry registry, SimulatedExternalClient externalClient) {
+    public TicketService(CircuitBreakerRegistry registry, SimulatedExternalClient externalClient) {
         this.registry = registry;
         this.externalClient = externalClient;
     }

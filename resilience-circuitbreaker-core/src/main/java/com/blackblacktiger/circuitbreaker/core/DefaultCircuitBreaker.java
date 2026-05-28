@@ -12,6 +12,8 @@ import com.blackblacktiger.circuitbreaker.store.CircuitBreakerStateStore;
 import com.blackblacktiger.circuitbreaker.time.ClockProvider;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 final class DefaultCircuitBreaker implements CircuitBreaker {
 
@@ -148,7 +150,7 @@ final class DefaultCircuitBreaker implements CircuitBreaker {
 
     private static boolean canAcquireHalfOpenTrial(CircuitBreakerStateSnapshot snapshot, CircuitBreakerConfig config) {
         return snapshot.state() == CircuitBreakerState.HALF_OPEN
-                && snapshot.halfOpenAttemptCount() < config.halfOpenMaxCalls();
+                && snapshot.halfOpenAttemptCount() < config.halfOpenMaxCallsCount();
     }
 
     private CircuitBreakerConfig config() {
@@ -233,9 +235,49 @@ final class DefaultCircuitBreaker implements CircuitBreaker {
             if (throwable != null) {
                 builder.exceptionClass(throwable.getClass().getName());
             }
+            Map<String, String> metadata = calibrationMetadata(type, config, snapshot);
+            if (!metadata.isEmpty()) {
+                builder.metadata(metadata);
+            }
             eventPublisher.publish(builder.build());
         } catch (Exception ignored) {
             // Event publishing must never break protected calls.
         }
+    }
+
+    private static Map<String, String> calibrationMetadata(
+            CircuitBreakerEventType type,
+            CircuitBreakerConfig config,
+            CircuitBreakerStateSnapshot snapshot) {
+        if (!includesCalibrationMetadata(type)) {
+            return Map.of();
+        }
+        Map<String, String> metadata = new LinkedHashMap<>();
+        metadata.put("config.failureThresholdCount", Integer.toString(config.failureThresholdCount()));
+        metadata.put("config.minimumNumberOfCalls", Integer.toString(config.minimumNumberOfCalls()));
+        metadata.put("config.slidingWindowSizeInCalls", Integer.toString(config.slidingWindowSizeInCalls()));
+        metadata.put("config.failureRateThresholdPercent",
+                Integer.toString(config.failureRateThresholdPercent()));
+        metadata.put("config.slowCallThresholdInSecs", Long.toString(config.slowCallThresholdInSecs()));
+        metadata.put("config.slowCallRateThresholdPercent",
+                Integer.toString(config.slowCallRateThresholdPercent()));
+        metadata.put("config.openStateDurationInSecs", Long.toString(config.openStateDurationInSecs()));
+        metadata.put("config.halfOpenMaxCallsCount", Integer.toString(config.halfOpenMaxCallsCount()));
+        metadata.put("config.halfOpenSuccessThresholdCount",
+                Integer.toString(config.halfOpenSuccessThresholdCount()));
+        metadata.put("snapshot.halfOpenAttemptCount", Long.toString(snapshot.halfOpenAttemptCount()));
+        metadata.put("snapshot.halfOpenSuccessCount", Long.toString(snapshot.halfOpenSuccessCount()));
+        if (snapshot.openUntil() != null) {
+            metadata.put("snapshot.openUntil", snapshot.openUntil().toString());
+        }
+        return metadata;
+    }
+
+    private static boolean includesCalibrationMetadata(CircuitBreakerEventType type) {
+        return switch (type) {
+            case STATE_CHANGED, DRY_RUN_WOULD_BLOCK, SLOW_CALL,
+                 HALF_OPEN_TRIAL_ALLOWED, HALF_OPEN_TRIAL_REJECTED -> true;
+            default -> false;
+        };
     }
 }

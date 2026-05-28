@@ -32,6 +32,11 @@ public class SimulatedExternalClient {
         return "ticket-ok:" + subject;
     }
 
+    public String sendEmail(String message) {
+        maybeFail("email.send");
+        return "email-ok:" + message;
+    }
+
     private void maybeFail(String operation) {
         if (simulateFailures.get()) {
             throw new RuntimeException("Simulated failure for " + operation);

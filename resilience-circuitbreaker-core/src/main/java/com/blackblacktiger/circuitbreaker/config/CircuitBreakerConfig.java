@@ -18,56 +18,64 @@ import java.util.Set;
  *
  * <p>While {@code CLOSED}, the circuit opens when <em>any</em> of the following is true:
  * <ul>
- *   <li>{@code failureCount >= failureThreshold}</li>
+ *   <li>{@code failureCount >= failureThresholdCount}</li>
  *   <li>{@code totalCallCount >= minimumNumberOfCalls} and
- *       {@code failureRate >= failureRateThresholdPercentage}</li>
+ *       {@code failureRate >= failureRateThresholdPercent}</li>
  *   <li>{@code totalCallCount >= minimumNumberOfCalls} and
- *       {@code slowCallRate >= slowCallRateThresholdPercentage}</li>
+ *       {@code slowCallRate >= slowCallRateThresholdPercent}</li>
  * </ul>
  *
  * <p>Failure and slow-call rates are computed from a sliding window of the most recent
- * {@link #slidingWindowSize()} calls.
+ * {@link #slidingWindowSizeInCalls()} calls.
  */
 public final class CircuitBreakerConfig {
 
     /** Default absolute failure count that opens the circuit. */
-    public static final int DEFAULT_FAILURE_THRESHOLD = 5;
+    public static final int DEFAULT_FAILURE_THRESHOLD_COUNT = 5;
 
     /** Default minimum calls required before rate-based opening is evaluated. */
     public static final int DEFAULT_MINIMUM_NUMBER_OF_CALLS = 10;
 
     /** Default number of recent calls tracked for rate calculations. */
-    public static final int DEFAULT_SLIDING_WINDOW_SIZE = 100;
+    public static final int DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS = 100;
 
-    /** Default failure-rate percentage (0–100) that can open the circuit. */
-    public static final int DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE = 50;
+    /** Default failure-rate threshold (0–100 percent) that can open the circuit. */
+    public static final int DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT = 50;
 
-    /** Default duration the circuit remains {@code OPEN} before moving to {@code HALF_OPEN}. */
-    public static final Duration DEFAULT_OPEN_STATE_DURATION = Duration.ofSeconds(60);
+    /** Default duration in seconds the circuit remains {@code OPEN} before moving to {@code HALF_OPEN}. */
+    public static final int DEFAULT_OPEN_STATE_DURATION_IN_SECS = 60;
 
     /** Default maximum trial calls allowed while {@code HALF_OPEN}. */
-    public static final int DEFAULT_HALF_OPEN_MAX_CALLS = 3;
+    public static final int DEFAULT_HALF_OPEN_MAX_CALLS_COUNT = 3;
 
     /** Default successful trial calls required to close the circuit from {@code HALF_OPEN}. */
-    public static final int DEFAULT_HALF_OPEN_SUCCESS_THRESHOLD = 2;
+    public static final int DEFAULT_HALF_OPEN_SUCCESS_THRESHOLD_COUNT = 2;
 
-    /** Default call duration above which a call is counted as slow. */
-    public static final Duration DEFAULT_SLOW_CALL_THRESHOLD = Duration.ofSeconds(2);
+    /** Default call duration in seconds above which a call is counted as slow. */
+    public static final int DEFAULT_SLOW_CALL_THRESHOLD_IN_SECS = 2;
 
-    /** Default slow-call rate percentage (0–100) that can open the circuit. */
-    public static final int DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE = 50;
+    /** Default slow-call rate threshold (0–100 percent) that can open the circuit. */
+    public static final int DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT = 50;
+
+    /** {@link #openStateDuration()} default as a {@link Duration}. */
+    public static final Duration DEFAULT_OPEN_STATE_DURATION =
+            Duration.ofSeconds(DEFAULT_OPEN_STATE_DURATION_IN_SECS);
+
+    /** {@link #slowCallThreshold()} default as a {@link Duration}. */
+    public static final Duration DEFAULT_SLOW_CALL_THRESHOLD =
+            Duration.ofSeconds(DEFAULT_SLOW_CALL_THRESHOLD_IN_SECS);
 
     private final ResourceKey resourceKey;
     private final CircuitBreakerMode mode;
-    private final int failureThreshold;
+    private final int failureThresholdCount;
     private final int minimumNumberOfCalls;
-    private final int slidingWindowSize;
-    private final int failureRateThresholdPercentage;
+    private final int slidingWindowSizeInCalls;
+    private final int failureRateThresholdPercent;
     private final Duration openStateDuration;
-    private final int halfOpenMaxCalls;
-    private final int halfOpenSuccessThreshold;
+    private final int halfOpenMaxCallsCount;
+    private final int halfOpenSuccessThresholdCount;
     private final Duration slowCallThreshold;
-    private final int slowCallRateThresholdPercentage;
+    private final int slowCallRateThresholdPercent;
     private final Set<Class<? extends Throwable>> permittedExceptions;
     private final Set<Class<? extends Throwable>> ignoredExceptions;
     private final boolean eventPublishingEnabled;
@@ -75,15 +83,15 @@ public final class CircuitBreakerConfig {
     private CircuitBreakerConfig(Builder builder) {
         this.resourceKey = builder.resourceKey;
         this.mode = builder.mode;
-        this.failureThreshold = builder.failureThreshold;
+        this.failureThresholdCount = builder.failureThresholdCount;
         this.minimumNumberOfCalls = builder.minimumNumberOfCalls;
-        this.slidingWindowSize = builder.slidingWindowSize;
-        this.failureRateThresholdPercentage = builder.failureRateThresholdPercentage;
+        this.slidingWindowSizeInCalls = builder.slidingWindowSizeInCalls;
+        this.failureRateThresholdPercent = builder.failureRateThresholdPercent;
         this.openStateDuration = builder.openStateDuration;
-        this.halfOpenMaxCalls = builder.halfOpenMaxCalls;
-        this.halfOpenSuccessThreshold = builder.halfOpenSuccessThreshold;
+        this.halfOpenMaxCallsCount = builder.halfOpenMaxCallsCount;
+        this.halfOpenSuccessThresholdCount = builder.halfOpenSuccessThresholdCount;
         this.slowCallThreshold = builder.slowCallThreshold;
-        this.slowCallRateThresholdPercentage = builder.slowCallRateThresholdPercentage;
+        this.slowCallRateThresholdPercent = builder.slowCallRateThresholdPercent;
         this.permittedExceptions = copyExceptionSet(builder.permittedExceptions);
         this.ignoredExceptions = copyExceptionSet(builder.ignoredExceptions);
         this.eventPublishingEnabled = builder.eventPublishingEnabled;
@@ -115,8 +123,8 @@ public final class CircuitBreakerConfig {
     }
 
     /** Absolute failure count that opens the circuit while {@code CLOSED}. */
-    public int failureThreshold() {
-        return failureThreshold;
+    public int failureThresholdCount() {
+        return failureThresholdCount;
     }
 
     /** Minimum calls before failure-rate or slow-call-rate thresholds are evaluated. */
@@ -124,14 +132,14 @@ public final class CircuitBreakerConfig {
         return minimumNumberOfCalls;
     }
 
-    /** Size of the sliding window used for rate calculations. */
-    public int slidingWindowSize() {
-        return slidingWindowSize;
+    /** Size of the sliding window used for rate calculations, in calls. */
+    public int slidingWindowSizeInCalls() {
+        return slidingWindowSizeInCalls;
     }
 
-    /** Failure-rate percentage (0–100) that can open the circuit after {@link #minimumNumberOfCalls()}. */
-    public int failureRateThresholdPercentage() {
-        return failureRateThresholdPercentage;
+    /** Failure-rate threshold (0–100 percent) after {@link #minimumNumberOfCalls()}. */
+    public int failureRateThresholdPercent() {
+        return failureRateThresholdPercent;
     }
 
     /** Duration the circuit stays {@code OPEN} before transitioning to {@code HALF_OPEN}. */
@@ -139,14 +147,19 @@ public final class CircuitBreakerConfig {
         return openStateDuration;
     }
 
+    /** {@link #openStateDuration()} expressed in whole seconds. */
+    public long openStateDurationInSecs() {
+        return openStateDuration.getSeconds();
+    }
+
     /** Maximum trial calls permitted while {@code HALF_OPEN}. */
-    public int halfOpenMaxCalls() {
-        return halfOpenMaxCalls;
+    public int halfOpenMaxCallsCount() {
+        return halfOpenMaxCallsCount;
     }
 
     /** Successful trial calls required to return to {@code CLOSED} from {@code HALF_OPEN}. */
-    public int halfOpenSuccessThreshold() {
-        return halfOpenSuccessThreshold;
+    public int halfOpenSuccessThresholdCount() {
+        return halfOpenSuccessThresholdCount;
     }
 
     /** Call duration above which a completed call is recorded as slow. */
@@ -154,9 +167,14 @@ public final class CircuitBreakerConfig {
         return slowCallThreshold;
     }
 
-    /** Slow-call rate percentage (0–100) that can open the circuit after {@link #minimumNumberOfCalls()}. */
-    public int slowCallRateThresholdPercentage() {
-        return slowCallRateThresholdPercentage;
+    /** {@link #slowCallThreshold()} expressed in whole seconds. */
+    public long slowCallThresholdInSecs() {
+        return slowCallThreshold.getSeconds();
+    }
+
+    /** Slow-call rate threshold (0–100 percent) after {@link #minimumNumberOfCalls()}. */
+    public int slowCallRateThresholdPercent() {
+        return slowCallRateThresholdPercent;
     }
 
     /**
@@ -213,15 +231,15 @@ public final class CircuitBreakerConfig {
     public static final class Builder {
         private ResourceKey resourceKey;
         private CircuitBreakerMode mode = CircuitBreakerMode.LIVE;
-        private int failureThreshold = DEFAULT_FAILURE_THRESHOLD;
+        private int failureThresholdCount = DEFAULT_FAILURE_THRESHOLD_COUNT;
         private int minimumNumberOfCalls = DEFAULT_MINIMUM_NUMBER_OF_CALLS;
-        private int slidingWindowSize = DEFAULT_SLIDING_WINDOW_SIZE;
-        private int failureRateThresholdPercentage = DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE;
+        private int slidingWindowSizeInCalls = DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS;
+        private int failureRateThresholdPercent = DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT;
         private Duration openStateDuration = DEFAULT_OPEN_STATE_DURATION;
-        private int halfOpenMaxCalls = DEFAULT_HALF_OPEN_MAX_CALLS;
-        private int halfOpenSuccessThreshold = DEFAULT_HALF_OPEN_SUCCESS_THRESHOLD;
+        private int halfOpenMaxCallsCount = DEFAULT_HALF_OPEN_MAX_CALLS_COUNT;
+        private int halfOpenSuccessThresholdCount = DEFAULT_HALF_OPEN_SUCCESS_THRESHOLD_COUNT;
         private Duration slowCallThreshold = DEFAULT_SLOW_CALL_THRESHOLD;
-        private int slowCallRateThresholdPercentage = DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE;
+        private int slowCallRateThresholdPercent = DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT;
         private Set<Class<? extends Throwable>> permittedExceptions = new LinkedHashSet<>();
         private Set<Class<? extends Throwable>> ignoredExceptions = new LinkedHashSet<>();
         private boolean eventPublishingEnabled = true;
@@ -232,15 +250,15 @@ public final class CircuitBreakerConfig {
         private Builder(CircuitBreakerConfig config) {
             this.resourceKey = config.resourceKey;
             this.mode = config.mode;
-            this.failureThreshold = config.failureThreshold;
+            this.failureThresholdCount = config.failureThresholdCount;
             this.minimumNumberOfCalls = config.minimumNumberOfCalls;
-            this.slidingWindowSize = config.slidingWindowSize;
-            this.failureRateThresholdPercentage = config.failureRateThresholdPercentage;
+            this.slidingWindowSizeInCalls = config.slidingWindowSizeInCalls;
+            this.failureRateThresholdPercent = config.failureRateThresholdPercent;
             this.openStateDuration = config.openStateDuration;
-            this.halfOpenMaxCalls = config.halfOpenMaxCalls;
-            this.halfOpenSuccessThreshold = config.halfOpenSuccessThreshold;
+            this.halfOpenMaxCallsCount = config.halfOpenMaxCallsCount;
+            this.halfOpenSuccessThresholdCount = config.halfOpenSuccessThresholdCount;
             this.slowCallThreshold = config.slowCallThreshold;
-            this.slowCallRateThresholdPercentage = config.slowCallRateThresholdPercentage;
+            this.slowCallRateThresholdPercent = config.slowCallRateThresholdPercent;
             this.permittedExceptions = new LinkedHashSet<>(config.permittedExceptions);
             this.ignoredExceptions = new LinkedHashSet<>(config.ignoredExceptions);
             this.eventPublishingEnabled = config.eventPublishingEnabled;
@@ -263,10 +281,10 @@ public final class CircuitBreakerConfig {
 
         /**
          * Sets the absolute failure count that opens the circuit while {@code CLOSED}.
-         * Default: {@link #DEFAULT_FAILURE_THRESHOLD}.
+         * Default: {@link #DEFAULT_FAILURE_THRESHOLD_COUNT}.
          */
-        public Builder failureThreshold(int failureThreshold) {
-            this.failureThreshold = failureThreshold;
+        public Builder failureThresholdCount(int failureThresholdCount) {
+            this.failureThresholdCount = failureThresholdCount;
             return this;
         }
 
@@ -280,27 +298,35 @@ public final class CircuitBreakerConfig {
         }
 
         /**
-         * Sets the sliding window size for failure-rate and slow-call-rate calculations.
-         * Default: {@link #DEFAULT_SLIDING_WINDOW_SIZE}.
+         * Sets the sliding window size for failure-rate and slow-call-rate calculations, in calls.
+         * Default: {@link #DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS}.
          */
-        public Builder slidingWindowSize(int slidingWindowSize) {
-            this.slidingWindowSize = slidingWindowSize;
+        public Builder slidingWindowSizeInCalls(int slidingWindowSizeInCalls) {
+            this.slidingWindowSizeInCalls = slidingWindowSizeInCalls;
             return this;
         }
 
         /**
-         * Sets the failure-rate percentage (0–100) that can open the circuit once
-         * {@link #minimumNumberOfCalls(int)} is reached.
-         * Default: {@link #DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE}.
+         * Sets the failure-rate threshold (0–100 percent) once {@link #minimumNumberOfCalls(int)} is reached.
+         * Default: {@link #DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT}.
          */
-        public Builder failureRateThresholdPercentage(int failureRateThresholdPercentage) {
-            this.failureRateThresholdPercentage = failureRateThresholdPercentage;
+        public Builder failureRateThresholdPercent(int failureRateThresholdPercent) {
+            this.failureRateThresholdPercent = failureRateThresholdPercent;
             return this;
         }
 
         /**
          * Sets how long the circuit remains {@code OPEN} before moving to {@code HALF_OPEN}.
-         * Default: {@link #DEFAULT_OPEN_STATE_DURATION}.
+         * Default: {@link #DEFAULT_OPEN_STATE_DURATION_IN_SECS} seconds.
+         */
+        public Builder openStateDurationInSecs(long openStateDurationInSecs) {
+            this.openStateDuration = Duration.ofSeconds(openStateDurationInSecs);
+            return this;
+        }
+
+        /**
+         * Sets how long the circuit remains {@code OPEN} before moving to {@code HALF_OPEN}.
+         * Use {@link #openStateDurationInSecs(long)} when configuring in whole seconds.
          */
         public Builder openStateDuration(Duration openStateDuration) {
             this.openStateDuration = openStateDuration;
@@ -309,25 +335,34 @@ public final class CircuitBreakerConfig {
 
         /**
          * Sets the maximum number of trial calls allowed while {@code HALF_OPEN}.
-         * Default: {@link #DEFAULT_HALF_OPEN_MAX_CALLS}.
+         * Default: {@link #DEFAULT_HALF_OPEN_MAX_CALLS_COUNT}.
          */
-        public Builder halfOpenMaxCalls(int halfOpenMaxCalls) {
-            this.halfOpenMaxCalls = halfOpenMaxCalls;
+        public Builder halfOpenMaxCallsCount(int halfOpenMaxCallsCount) {
+            this.halfOpenMaxCallsCount = halfOpenMaxCallsCount;
             return this;
         }
 
         /**
          * Sets the number of successful trial calls required to close the circuit from {@code HALF_OPEN}.
-         * Default: {@link #DEFAULT_HALF_OPEN_SUCCESS_THRESHOLD}.
+         * Default: {@link #DEFAULT_HALF_OPEN_SUCCESS_THRESHOLD_COUNT}.
          */
-        public Builder halfOpenSuccessThreshold(int halfOpenSuccessThreshold) {
-            this.halfOpenSuccessThreshold = halfOpenSuccessThreshold;
+        public Builder halfOpenSuccessThresholdCount(int halfOpenSuccessThresholdCount) {
+            this.halfOpenSuccessThresholdCount = halfOpenSuccessThresholdCount;
+            return this;
+        }
+
+        /**
+         * Sets the duration in seconds above which a completed call is counted as slow.
+         * Default: {@link #DEFAULT_SLOW_CALL_THRESHOLD_IN_SECS} seconds.
+         */
+        public Builder slowCallThresholdInSecs(long slowCallThresholdInSecs) {
+            this.slowCallThreshold = Duration.ofSeconds(slowCallThresholdInSecs);
             return this;
         }
 
         /**
          * Sets the duration above which a completed call is counted as slow.
-         * Default: {@link #DEFAULT_SLOW_CALL_THRESHOLD}.
+         * Use {@link #slowCallThresholdInSecs(long)} when configuring in whole seconds.
          */
         public Builder slowCallThreshold(Duration slowCallThreshold) {
             this.slowCallThreshold = slowCallThreshold;
@@ -335,12 +370,11 @@ public final class CircuitBreakerConfig {
         }
 
         /**
-         * Sets the slow-call rate percentage (0–100) that can open the circuit once
-         * {@link #minimumNumberOfCalls(int)} is reached.
-         * Default: {@link #DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE}.
+         * Sets the slow-call rate threshold (0–100 percent) once {@link #minimumNumberOfCalls(int)} is reached.
+         * Default: {@link #DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT}.
          */
-        public Builder slowCallRateThresholdPercentage(int slowCallRateThresholdPercentage) {
-            this.slowCallRateThresholdPercentage = slowCallRateThresholdPercentage;
+        public Builder slowCallRateThresholdPercent(int slowCallRateThresholdPercent) {
+            this.slowCallRateThresholdPercent = slowCallRateThresholdPercent;
             return this;
         }
 

@@ -8,8 +8,6 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.time.Duration;
-
 @Configuration
 class ExampleCircuitBreakerConfiguration {
 
@@ -20,9 +18,9 @@ class ExampleCircuitBreakerConfiguration {
                 return;
             }
             CircuitBreakerConfig demoDefaults = CircuitBreakerConfig.builder()
-                    .failureThreshold(3)
+                    .failureThresholdCount(3)
                     .minimumNumberOfCalls(3)
-                    .openStateDuration(Duration.ofSeconds(30))
+                    .openStateDurationInSecs(30)
                     .build();
             inMemory.registerTypeOverride(ResourceType.EXTERNAL_API, demoDefaults);
             inMemory.registerTypeOverride(ResourceType.SDK_INVOCATION, demoDefaults);

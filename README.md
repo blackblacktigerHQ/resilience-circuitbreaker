@@ -11,52 +11,133 @@ Configuration is supplied through `CircuitBreakerConfig` and resolved at runtime
 
 ### Default values
 
-| Setting | Default | Description |
-|---------|---------|-------------|
-| `mode` | `LIVE` | Enforce blocking (`LIVE`) or observe only (`DRY_RUN`) |
-| `failureThreshold` | `5` | Absolute failure count that opens the circuit |
-| `minimumNumberOfCalls` | `10` | Minimum calls before rate-based rules are evaluated |
-| `slidingWindowSize` | `100` | Recent calls tracked for rate calculations |
-| `failureRateThresholdPercentage` | `50` | Failure rate (0–100) that can open the circuit |
-| `slowCallThreshold` | `2s` | Duration above which a call is counted as slow |
-| `slowCallRateThresholdPercentage` | `50` | Slow-call rate (0–100) that can open the circuit |
-| `openStateDuration` | `60s` | Time spent in `OPEN` before moving to `HALF_OPEN` |
-| `halfOpenMaxCalls` | `3` | Maximum trial calls allowed in `HALF_OPEN` |
-| `halfOpenSuccessThreshold` | `2` | Successful trials required to return to `CLOSED` |
-| `ignoredExceptions` | _(none)_ | Exceptions that never count as failures |
-| `permittedExceptions` | _(empty)_ | When set, only these exceptions count as failures |
-| `eventPublishingEnabled` | `true` | Whether events are sent to the configured publisher |
+| Setting | Default constant | Default value |
+|---------|------------------|---------------|
+| `mode` | — | `LIVE` |
+| `failureThresholdCount` | `DEFAULT_FAILURE_THRESHOLD_COUNT` | `5` |
+| `minimumNumberOfCalls` | `DEFAULT_MINIMUM_NUMBER_OF_CALLS` | `10` |
+| `slidingWindowSizeInCalls` | `DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS` | `100` |
+| `failureRateThresholdPercent` | `DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT` | `50` |
+| `slowCallThresholdInSecs` | `DEFAULT_SLOW_CALL_THRESHOLD_IN_SECS` | `2` |
+| `slowCallRateThresholdPercent` | `DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT` | `50` |
+| `openStateDurationInSecs` | `DEFAULT_OPEN_STATE_DURATION_IN_SECS` | `60` |
+| `halfOpenMaxCallsCount` | `DEFAULT_HALF_OPEN_MAX_CALLS_COUNT` | `3` |
+| `halfOpenSuccessThresholdCount` | `DEFAULT_HALF_OPEN_SUCCESS_THRESHOLD_COUNT` | `2` |
+| `ignoredExceptions` | — | _(none)_ |
+| `permittedExceptions` | — | _(empty)_ |
+| `eventPublishingEnabled` | — | `true` |
 
 Constants for all defaults are defined on `CircuitBreakerConfig` (for example
-`CircuitBreakerConfig.DEFAULT_FAILURE_THRESHOLD`).
+`CircuitBreakerConfig.DEFAULT_FAILURE_THRESHOLD_COUNT`,
+`CircuitBreakerConfig.DEFAULT_OPEN_STATE_DURATION_IN_SECS`).
 
 ### When the circuit opens
 
 While the circuit is **CLOSED**, it moves to **OPEN** when **any** of the following is true:
 
-1. `failureCount >= failureThreshold`
+1. `failureCount >= failureThresholdCount`
 2. `totalCallCount >= minimumNumberOfCalls` **and**
-   `failureRate >= failureRateThresholdPercentage`
+   `failureRate >= failureRateThresholdPercent`
 3. `totalCallCount >= minimumNumberOfCalls` **and**
-   `slowCallRate >= slowCallRateThresholdPercentage`
+   `slowCallRate >= slowCallRateThresholdPercent`
 
 Failure rate and slow-call rate are computed from a sliding window of the most recent
-`slidingWindowSize` calls.
+`slidingWindowSizeInCalls` calls.
 
 While **HALF_OPEN**, a single failed trial call immediately reopens the circuit.
 
 ### State lifecycle
 
 ```
-CLOSED ──(open rules met)──► OPEN ──(openStateDuration elapsed)──► HALF_OPEN
+CLOSED ──(open rules met)──► OPEN ──(openStateDurationInSecs elapsed)──► HALF_OPEN
   ▲                                    │
   │                                    └──(trial failure)──┘
-  └──(halfOpenSuccessThreshold successes)──┘
+  └──(halfOpenSuccessThresholdCount successes)──┘
 ```
 
 - **OPEN + LIVE**: calls are blocked (`CircuitBreakerOpenException`).
-- **OPEN + DRY_RUN**: calls proceed; a `DRY_RUN_WOULD_BLOCK` event is emitted.
-- **HALF_OPEN**: up to `halfOpenMaxCalls` trial calls are allowed; extra trials are blocked in LIVE mode.
+- **OPEN + DRY_RUN**: calls proceed; `DRY_RUN_WOULD_BLOCK` and calibration metadata are logged.
+- **HALF_OPEN**: up to `halfOpenMaxCallsCount` trial calls are allowed; extra trials are blocked in LIVE mode.
+
+## Calibrating configuration with DRY_RUN
+
+Use **DRY_RUN** before LIVE to observe real traffic and derive thresholds from logs without blocking
+production calls. State still transitions (CLOSED → OPEN → HALF_OPEN → CLOSED) so you can measure
+timing and counts; only call rejection is skipped.
+
+### Workflow
+
+1. Deploy with `mode = DRY_RUN` (globally or per method via `@CircuitProtected(mode = DRY_RUN)`).
+2. Run representative traffic for your dependency.
+3. Search logs for `circuit-breaker calibration` (emitted by `LoggingCircuitBreakerEventPublisher`).
+4. Copy observed values into `CircuitBreakerConfig` and switch to **LIVE**.
+
+### Log events to watch
+
+| Event | Use it to tune |
+|-------|----------------|
+| `STATE_CHANGED` → `OPEN` | `failureThresholdCount`, rate thresholds, `minimumNumberOfCalls` |
+| `DRY_RUN_WOULD_BLOCK` | Impact if LIVE had been enabled (volume of blocked calls) |
+| `SLOW_CALL` + `durationMs` | `slowCallThresholdInSecs` (e.g. p95/p99 latency) |
+| `STATE_CHANGED` `OPEN` → `HALF_OPEN` | `openStateDurationInSecs` (compare timestamps / `snapshot.openUntil`) |
+| `HALF_OPEN_TRIAL_*` | `halfOpenMaxCallsCount`, `halfOpenSuccessThresholdCount` |
+
+Calibration log lines include counters (`failureCount`, `totalCallCount`, rates), optional
+`durationMs`, and `metadata` with the **configured thresholds** alongside **observed snapshot**
+values for comparison.
+
+Example log line (abbreviated):
+
+```text
+circuit-breaker calibration type=STATE_CHANGED resource=GLOBAL:EXTERNAL_API:email.send mode=DRY_RUN
+  oldState=CLOSED newState=OPEN reason=Failure threshold reached
+  failureCount=3 totalCallCount=3 failureRate=100.0
+  metadata={config.failureThresholdCount=3, config.openStateDurationInSecs=30, ...}
+```
+
+From this you might decide: keep `failureThresholdCount=3`, or raise it if the open was too sensitive;
+adjust `openStateDurationInSecs` after measuring time spent in OPEN.
+
+### Mapping observations to config fields
+
+| Observation in logs | Suggested config |
+|---------------------|------------------|
+| `failureCount` when reason is `Failure threshold reached` | `failureThresholdCount` |
+| `totalCallCount` when reason is rate-based | `minimumNumberOfCalls` |
+| `failureRate` when reason is `Failure rate threshold exceeded` | `failureRateThresholdPercent` |
+| `durationMs` on `SLOW_CALL` events | `slowCallThresholdInSecs` |
+| `slowCallRate` when reason is `Slow call rate threshold exceeded` | `slowCallRateThresholdPercent` |
+| Time between OPEN and HALF_OPEN transitions | `openStateDurationInSecs` |
+| Trial calls during HALF_OPEN | `halfOpenMaxCallsCount` |
+| Successes before CLOSED | `halfOpenSuccessThresholdCount` |
+| Count of `DRY_RUN_WOULD_BLOCK` | Validate whether LIVE would block too often |
+
+### Spring example (DRY_RUN)
+
+```java
+@CircuitProtected(
+        resourceType = ResourceType.EXTERNAL_API,
+        resourceId = "email.send",
+        mode = CircuitBreakerMode.DRY_RUN)
+public String sendEmail(String message) {
+    return emailClient.send(message);
+}
+```
+
+The example app exposes this at `POST /api/email/messages` while Slack remains LIVE with fallback.
+
+Try calibration locally:
+
+```bash
+# Start app, enable failures, trigger DRY_RUN email calls
+curl -X POST "http://localhost:8080/api/demo/simulate-failures?enabled=true"
+curl -X POST http://localhost:8080/api/email/messages -H "Content-Type: application/json" -d '{"message":"hello"}'
+
+# Inspect circuit state (still transitions in DRY_RUN)
+curl http://localhost:8080/api/circuit-breakers/GLOBAL/EXTERNAL_API/email.send/state
+```
+
+Compare with LIVE Slack (`POST /api/slack/messages`) which returns a fallback once the circuit opens.
 
 ### Exception classification
 
@@ -80,9 +161,9 @@ Use `config.countsAsFailure(throwable)` to check classification programmatically
 
 ```java
 CircuitBreakerConfig strict = CircuitBreakerConfig.builder()
-        .failureThreshold(3)
+        .failureThresholdCount(3)
         .minimumNumberOfCalls(3)
-        .openStateDuration(Duration.ofSeconds(30))
+        .openStateDurationInSecs(30)
         .build();
 
 InMemoryCircuitBreakerConfigRepository configRepository =
@@ -115,7 +196,7 @@ class DemoConfig {
         return args -> {
             if (repository instanceof InMemoryCircuitBreakerConfigRepository inMemory) {
                 CircuitBreakerConfig demo = CircuitBreakerConfig.builder()
-                        .failureThreshold(3)
+                        .failureThresholdCount(3)
                         .minimumNumberOfCalls(3)
                         .build();
                 inMemory.registerTypeOverride(ResourceType.EXTERNAL_API, demo);
@@ -146,8 +227,12 @@ Event publishing failures never interrupt the protected business call.
 
 ### Example application
 
-See [`examples/spring-boot-example`](examples/spring-boot-example) for annotation-based and
-programmatic usage with a runnable Spring Boot demo.
+See [`examples/spring-boot-example`](examples/spring-boot-example) for:
+
+- **LIVE** Slack calls with fallback (`POST /api/slack/messages`)
+- **DRY_RUN** email calibration (`POST /api/email/messages`)
+- Programmatic ticket creation (`POST /api/tickets`)
+- SpEL template execution (`POST /api/templates/execute`)
 
 ```bash
 mvn -pl examples/spring-boot-example spring-boot:run

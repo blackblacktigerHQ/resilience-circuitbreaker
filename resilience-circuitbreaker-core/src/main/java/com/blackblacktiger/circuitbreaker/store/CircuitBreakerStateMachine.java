@@ -61,7 +61,7 @@ final class CircuitBreakerStateMachine {
         if (snapshot.state() != CircuitBreakerState.HALF_OPEN) {
             return snapshot;
         }
-        if (snapshot.halfOpenAttemptCount() >= config.halfOpenMaxCalls()) {
+        if (snapshot.halfOpenAttemptCount() >= config.halfOpenMaxCallsCount()) {
             return snapshot;
         }
         return snapshot.toBuilder()
@@ -71,7 +71,7 @@ final class CircuitBreakerStateMachine {
 
     static boolean canAcquireHalfOpenTrial(CircuitBreakerStateSnapshot snapshot, CircuitBreakerConfig config) {
         return snapshot.state() == CircuitBreakerState.HALF_OPEN
-                && snapshot.halfOpenAttemptCount() < config.halfOpenMaxCalls();
+                && snapshot.halfOpenAttemptCount() < config.halfOpenMaxCallsCount();
     }
 
     private static CircuitBreakerStateSnapshot updateClosedAfterOutcome(
@@ -112,30 +112,30 @@ final class CircuitBreakerStateMachine {
                 .slowCallCount(snapshot.slowCallCount() + (slow ? 1 : 0))
                 .build();
 
-        if (successCount >= config.halfOpenSuccessThreshold()) {
+        if (successCount >= config.halfOpenSuccessThresholdCount()) {
             return transition(updated, CircuitBreakerState.CLOSED, now, null, REASON_HALF_OPEN_SUCCESS_THRESHOLD, true);
         }
         return updated;
     }
 
     private static boolean shouldOpenFromClosed(CircuitBreakerStateSnapshot snapshot, CircuitBreakerConfig config) {
-        if (snapshot.failureCount() >= config.failureThreshold()) {
+        if (snapshot.failureCount() >= config.failureThresholdCount()) {
             return true;
         }
         if (snapshot.totalCallCount() < config.minimumNumberOfCalls()) {
             return false;
         }
-        if (snapshot.failureRate() >= config.failureRateThresholdPercentage()) {
+        if (snapshot.failureRate() >= config.failureRateThresholdPercent()) {
             return true;
         }
-        return snapshot.slowCallRate() >= config.slowCallRateThresholdPercentage();
+        return snapshot.slowCallRate() >= config.slowCallRateThresholdPercent();
     }
 
     private static String openReason(CircuitBreakerStateSnapshot snapshot, CircuitBreakerConfig config) {
-        if (snapshot.failureCount() >= config.failureThreshold()) {
+        if (snapshot.failureCount() >= config.failureThresholdCount()) {
             return REASON_FAILURE_THRESHOLD;
         }
-        if (snapshot.failureRate() >= config.failureRateThresholdPercentage()) {
+        if (snapshot.failureRate() >= config.failureRateThresholdPercent()) {
             return REASON_FAILURE_RATE;
         }
         return REASON_SLOW_CALL_RATE;
@@ -182,7 +182,7 @@ final class CircuitBreakerStateMachine {
             CircuitBreakerConfig config,
             boolean success,
             boolean slow) {
-        int windowSize = Math.max(config.slidingWindowSize(), 1);
+        int windowSize = Math.max(config.slidingWindowSizeInCalls(), 1);
         boolean[] outcomes = snapshot.slidingWindowOutcomes();
         boolean[] slowFlags = snapshot.slidingWindowSlowFlags();
         if (outcomes.length != windowSize) {
