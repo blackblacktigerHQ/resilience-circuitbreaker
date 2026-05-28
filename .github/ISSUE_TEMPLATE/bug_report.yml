@@ -1,0 +1,82 @@
+name: Bug report
+description: Report incorrect breaker behavior, integration issues, or documentation errors.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Include enough detail for us to reproduce the issue.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior and what you expected instead.
+      placeholder: The circuit stayed CLOSED after N failures when using LIVE mode...
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Minimal code, config, or curl commands. Mention module versions if not from main.
+      placeholder: |
+        1. Configure failureThresholdCount=3
+        2. Call POST /api/slack/messages with simulate-failures enabled
+        3. ...
+    validations:
+      required: true
+
+  - type: input
+    id: resource-key
+    attributes:
+      label: Resource key (if applicable)
+      placeholder: GLOBAL:EXTERNAL_API:slack.sendMessage
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Circuit breaker mode
+      options:
+        - LIVE
+        - DRY_RUN
+        - Unknown / not applicable
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Library version
+      placeholder: 1.0.0 or commit SHA
+    validations:
+      required: true
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected module
+      options:
+        - resilience-circuitbreaker-core
+        - resilience-circuitbreaker-redis
+        - resilience-circuitbreaker-spring
+        - examples/spring-boot-example
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or events
+      description: Include calibration log lines or state snapshot if available.
+      render: shell
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: Java 21, Spring Boot 3.4, single instance vs clustered Redis, etc.

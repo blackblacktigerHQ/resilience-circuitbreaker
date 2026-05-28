@@ -1,0 +1,74 @@
+name: Language port
+description: Propose a circuit breaker implementation in another language aligned with the Java reference.
+title: "[Port]: "
+labels:
+  - language-port
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The Java library is the reference implementation. Ports should match **semantics**
+        (resource keys, states, open rules, LIVE/DRY_RUN, config units) while using
+        idiomatic APIs in the target language. See CONTRIBUTING.md for the cross-language contract.
+
+  - type: input
+    id: language
+    attributes:
+      label: Target language / runtime
+      placeholder: Go 1.22, Python 3.12, Node 20, etc.
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: Who needs this port and why is a separate implementation valuable?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: location
+    attributes:
+      label: Proposed location
+      options:
+        - Sibling repository under blackblacktigerHQ
+        - Subdirectory in this repository
+        - Undecided — seeking maintainer guidance
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contract
+    attributes:
+      label: Cross-language contract (initial scope)
+      options:
+        - label: Resource key format {tenantId}:{resourceType}:{resourceId}
+          required: false
+        - label: States CLOSED / OPEN / HALF_OPEN with same transition rules
+          required: false
+        - label: LIVE and DRY_RUN modes
+          required: false
+        - label: Compatible Redis snapshot encoding with resilience-circuitbreaker-redis
+          required: false
+        - label: Calibration events with comparable metadata fields
+          required: false
+
+  - type: textarea
+    id: api-sketch
+    attributes:
+      label: API sketch
+      description: Show how developers would protect a call in the target language.
+      render: shell
+
+  - type: textarea
+    id: store-strategy
+    attributes:
+      label: State store strategy
+      description: In-memory only, Redis, other — and whether cross-language Redis sharing is required.
+
+  - type: textarea
+    id: spec
+    attributes:
+      label: Spec or prior art
+      description: Link to a design doc, spike repo, or similar project you are aligning with.
