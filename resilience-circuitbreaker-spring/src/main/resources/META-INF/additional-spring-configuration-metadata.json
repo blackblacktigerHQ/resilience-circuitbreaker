@@ -13,6 +13,24 @@
       "defaultValue": "memory"
     },
     {
+      "name": "resilience.circuitbreaker.defaults.sliding-window-type",
+      "type": "com.blackblacktiger.circuitbreaker.window.SlidingWindowType",
+      "description": "Sliding window strategy while CLOSED: COUNT_BASED (last N calls) or TIME_BASED (calls within duration).",
+      "defaultValue": "COUNT_BASED"
+    },
+    {
+      "name": "resilience.circuitbreaker.defaults.sliding-window-size-in-calls",
+      "type": "java.lang.Integer",
+      "description": "Number of recent calls tracked when sliding-window-type is COUNT_BASED.",
+      "defaultValue": 100
+    },
+    {
+      "name": "resilience.circuitbreaker.defaults.sliding-window-duration-in-secs",
+      "type": "java.lang.Long",
+      "description": "Window length in seconds when sliding-window-type is TIME_BASED.",
+      "defaultValue": 60
+    },
+    {
       "name": "resilience.circuitbreaker.defaults.failure-threshold-count",
       "type": "java.lang.Integer",
       "description": "Absolute failure count that opens the circuit while CLOSED.",

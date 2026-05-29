@@ -2,6 +2,7 @@ package com.blackblacktiger.circuitbreaker.config;
 
 import com.blackblacktiger.circuitbreaker.core.CircuitBreakerMode;
 import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
+import com.blackblacktiger.circuitbreaker.window.SlidingWindowType;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -25,8 +26,10 @@ import java.util.Set;
  *       {@code slowCallRate >= slowCallRateThresholdPercent}</li>
  * </ul>
  *
- * <p>Failure and slow-call rates are computed from a sliding window of the most recent
- * {@link #slidingWindowSizeInCalls()} calls.
+ * <p>Failure and slow-call rates are computed from a sliding window while {@code CLOSED}:
+ * {@link #slidingWindowType()} {@code COUNT_BASED} uses the last
+ * {@link #slidingWindowSizeInCalls()} calls; {@code TIME_BASED} uses calls within
+ * {@link #slidingWindowDuration()}.
  */
 public final class CircuitBreakerConfig {
 
@@ -36,8 +39,18 @@ public final class CircuitBreakerConfig {
     /** Default minimum calls required before rate-based opening is evaluated. */
     public static final int DEFAULT_MINIMUM_NUMBER_OF_CALLS = 10;
 
-    /** Default number of recent calls tracked for rate calculations. */
+    /** Default sliding window strategy. */
+    public static final SlidingWindowType DEFAULT_SLIDING_WINDOW_TYPE = SlidingWindowType.COUNT_BASED;
+
+    /** Default number of recent calls tracked for count-based rate calculations. */
     public static final int DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS = 100;
+
+    /** Default duration in seconds for time-based sliding windows. */
+    public static final int DEFAULT_SLIDING_WINDOW_DURATION_IN_SECS = 60;
+
+    /** {@link #slidingWindowDuration()} default as a {@link Duration}. */
+    public static final Duration DEFAULT_SLIDING_WINDOW_DURATION =
+            Duration.ofSeconds(DEFAULT_SLIDING_WINDOW_DURATION_IN_SECS);
 
     /** Default failure-rate threshold (0–100 percent) that can open the circuit. */
     public static final int DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT = 50;
@@ -69,7 +82,9 @@ public final class CircuitBreakerConfig {
     private final CircuitBreakerMode mode;
     private final int failureThresholdCount;
     private final int minimumNumberOfCalls;
+    private final SlidingWindowType slidingWindowType;
     private final int slidingWindowSizeInCalls;
+    private final Duration slidingWindowDuration;
     private final int failureRateThresholdPercent;
     private final Duration openStateDuration;
     private final int halfOpenMaxCallsCount;
@@ -85,7 +100,9 @@ public final class CircuitBreakerConfig {
         this.mode = builder.mode;
         this.failureThresholdCount = builder.failureThresholdCount;
         this.minimumNumberOfCalls = builder.minimumNumberOfCalls;
+        this.slidingWindowType = builder.slidingWindowType;
         this.slidingWindowSizeInCalls = builder.slidingWindowSizeInCalls;
+        this.slidingWindowDuration = builder.slidingWindowDuration;
         this.failureRateThresholdPercent = builder.failureRateThresholdPercent;
         this.openStateDuration = builder.openStateDuration;
         this.halfOpenMaxCallsCount = builder.halfOpenMaxCallsCount;
@@ -132,9 +149,37 @@ public final class CircuitBreakerConfig {
         return minimumNumberOfCalls;
     }
 
-    /** Size of the sliding window used for rate calculations, in calls. */
+    /** Sliding window strategy applied while {@code CLOSED}. */
+    public SlidingWindowType slidingWindowType() {
+        return slidingWindowType;
+    }
+
+    /** Size of a count-based sliding window, in calls. */
     public int slidingWindowSizeInCalls() {
         return slidingWindowSizeInCalls;
+    }
+
+    /** Alias for {@link #slidingWindowSizeInCalls()}. */
+    public int slidingWindowSize() {
+        return slidingWindowSizeInCalls;
+    }
+
+    /** Duration of a time-based sliding window. */
+    public Duration slidingWindowDuration() {
+        return slidingWindowDuration;
+    }
+
+    /** {@link #slidingWindowDuration()} expressed in whole seconds. */
+    public long slidingWindowDurationInSecs() {
+        return slidingWindowDuration.getSeconds();
+    }
+
+    /**
+     * Earliest instant still included in a time-based sliding window relative to {@code referenceTime}.
+     */
+    public Instant slidingWindowCutoffAt(Instant referenceTime) {
+        Objects.requireNonNull(referenceTime, "referenceTime");
+        return referenceTime.minus(slidingWindowDuration);
     }
 
     /** Failure-rate threshold (0–100 percent) after {@link #minimumNumberOfCalls()}. */
@@ -234,6 +279,7 @@ public final class CircuitBreakerConfig {
         return eventPublishingEnabled == other.eventPublishingEnabled
                 && failureThresholdCount == other.failureThresholdCount
                 && minimumNumberOfCalls == other.minimumNumberOfCalls
+                && slidingWindowType == other.slidingWindowType
                 && slidingWindowSizeInCalls == other.slidingWindowSizeInCalls
                 && failureRateThresholdPercent == other.failureRateThresholdPercent
                 && halfOpenMaxCallsCount == other.halfOpenMaxCallsCount
@@ -243,6 +289,7 @@ public final class CircuitBreakerConfig {
                 && mode == other.mode
                 && Objects.equals(openStateDuration, other.openStateDuration)
                 && Objects.equals(slowCallThreshold, other.slowCallThreshold)
+                && Objects.equals(slidingWindowDuration, other.slidingWindowDuration)
                 && Objects.equals(permittedExceptions, other.permittedExceptions)
                 && Objects.equals(ignoredExceptions, other.ignoredExceptions);
     }
@@ -254,7 +301,9 @@ public final class CircuitBreakerConfig {
                 mode,
                 failureThresholdCount,
                 minimumNumberOfCalls,
+                slidingWindowType,
                 slidingWindowSizeInCalls,
+                slidingWindowDuration,
                 failureRateThresholdPercent,
                 openStateDuration,
                 halfOpenMaxCallsCount,
@@ -273,7 +322,9 @@ public final class CircuitBreakerConfig {
                 + ", mode=" + mode
                 + ", failureThresholdCount=" + failureThresholdCount
                 + ", minimumNumberOfCalls=" + minimumNumberOfCalls
+                + ", slidingWindowType=" + slidingWindowType
                 + ", slidingWindowSizeInCalls=" + slidingWindowSizeInCalls
+                + ", slidingWindowDurationInSecs=" + slidingWindowDurationInSecs()
                 + ", failureRateThresholdPercent=" + failureRateThresholdPercent
                 + ", openStateDurationInSecs=" + openStateDurationInSecs()
                 + ", halfOpenMaxCallsCount=" + halfOpenMaxCallsCount
@@ -294,7 +345,9 @@ public final class CircuitBreakerConfig {
         private CircuitBreakerMode mode = CircuitBreakerMode.LIVE;
         private int failureThresholdCount = DEFAULT_FAILURE_THRESHOLD_COUNT;
         private int minimumNumberOfCalls = DEFAULT_MINIMUM_NUMBER_OF_CALLS;
+        private SlidingWindowType slidingWindowType = DEFAULT_SLIDING_WINDOW_TYPE;
         private int slidingWindowSizeInCalls = DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS;
+        private Duration slidingWindowDuration = DEFAULT_SLIDING_WINDOW_DURATION;
         private int failureRateThresholdPercent = DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT;
         private Duration openStateDuration = DEFAULT_OPEN_STATE_DURATION;
         private int halfOpenMaxCallsCount = DEFAULT_HALF_OPEN_MAX_CALLS_COUNT;
@@ -313,7 +366,9 @@ public final class CircuitBreakerConfig {
             this.mode = config.mode;
             this.failureThresholdCount = config.failureThresholdCount;
             this.minimumNumberOfCalls = config.minimumNumberOfCalls;
+            this.slidingWindowType = config.slidingWindowType;
             this.slidingWindowSizeInCalls = config.slidingWindowSizeInCalls;
+            this.slidingWindowDuration = config.slidingWindowDuration;
             this.failureRateThresholdPercent = config.failureRateThresholdPercent;
             this.openStateDuration = config.openStateDuration;
             this.halfOpenMaxCallsCount = config.halfOpenMaxCallsCount;
@@ -359,11 +414,43 @@ public final class CircuitBreakerConfig {
         }
 
         /**
-         * Sets the sliding window size for failure-rate and slow-call-rate calculations, in calls.
+         * Sets the sliding window strategy while {@code CLOSED}.
+         * Default: {@link #DEFAULT_SLIDING_WINDOW_TYPE}.
+         */
+        public Builder slidingWindowType(SlidingWindowType slidingWindowType) {
+            this.slidingWindowType = Objects.requireNonNull(slidingWindowType);
+            return this;
+        }
+
+        /**
+         * Sets the count-based sliding window size in calls.
          * Default: {@link #DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS}.
          */
         public Builder slidingWindowSizeInCalls(int slidingWindowSizeInCalls) {
             this.slidingWindowSizeInCalls = slidingWindowSizeInCalls;
+            return this;
+        }
+
+        /** Alias for {@link #slidingWindowSizeInCalls(int)}. */
+        public Builder slidingWindowSize(int slidingWindowSize) {
+            return slidingWindowSizeInCalls(slidingWindowSize);
+        }
+
+        /**
+         * Sets the time-based sliding window duration in seconds.
+         * Default: {@link #DEFAULT_SLIDING_WINDOW_DURATION_IN_SECS} seconds.
+         */
+        public Builder slidingWindowDurationInSecs(long slidingWindowDurationInSecs) {
+            this.slidingWindowDuration = Duration.ofSeconds(slidingWindowDurationInSecs);
+            return this;
+        }
+
+        /**
+         * Sets the time-based sliding window duration.
+         * Use {@link #slidingWindowDurationInSecs(long)} when configuring in whole seconds.
+         */
+        public Builder slidingWindowDuration(Duration slidingWindowDuration) {
+            this.slidingWindowDuration = slidingWindowDuration;
             return this;
         }
 
@@ -471,7 +558,14 @@ public final class CircuitBreakerConfig {
         private void validate() {
             requireAtLeast(failureThresholdCount, 1, "failureThresholdCount");
             requireAtLeast(minimumNumberOfCalls, 1, "minimumNumberOfCalls");
-            requireAtLeast(slidingWindowSizeInCalls, 1, "slidingWindowSizeInCalls");
+            if (slidingWindowType == SlidingWindowType.COUNT_BASED) {
+                requireAtLeast(slidingWindowSizeInCalls, 1, "slidingWindowSizeInCalls");
+            } else {
+                requireNonNegativeDuration(slidingWindowDuration, "slidingWindowDurationInSecs");
+                if (slidingWindowDuration.isZero()) {
+                    throw new IllegalArgumentException("slidingWindowDurationInSecs must be > 0 for TIME_BASED windows");
+                }
+            }
             requirePercent(failureRateThresholdPercent, "failureRateThresholdPercent");
             requireAtLeast(halfOpenMaxCallsCount, 1, "halfOpenMaxCallsCount");
             requireAtLeast(halfOpenSuccessThresholdCount, 1, "halfOpenSuccessThresholdCount");

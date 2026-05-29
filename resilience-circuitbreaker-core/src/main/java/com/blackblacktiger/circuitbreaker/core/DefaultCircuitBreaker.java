@@ -155,7 +155,10 @@ final class DefaultCircuitBreaker implements CircuitBreaker {
     }
 
     private CircuitBreakerStateSnapshot refreshSnapshot() {
-        return stateStore.get(resourceKey);
+        CircuitBreakerStateSnapshot snapshot = stateStore.get(resourceKey);
+        CircuitBreakerConfig config = config();
+        snapshot = CircuitBreakerStateMachine.refreshClosedWindow(snapshot, config, clockProvider.now());
+        return CircuitBreakerStateMachine.maybeTransitionFromOpen(snapshot, clockProvider.now());
     }
 
     private void publishOutcomeEvents(
@@ -252,7 +255,9 @@ final class DefaultCircuitBreaker implements CircuitBreaker {
         Map<String, String> metadata = new LinkedHashMap<>();
         metadata.put("config.failureThresholdCount", Integer.toString(config.failureThresholdCount()));
         metadata.put("config.minimumNumberOfCalls", Integer.toString(config.minimumNumberOfCalls()));
+        metadata.put("config.slidingWindowType", config.slidingWindowType().name());
         metadata.put("config.slidingWindowSizeInCalls", Integer.toString(config.slidingWindowSizeInCalls()));
+        metadata.put("config.slidingWindowDurationInSecs", Long.toString(config.slidingWindowDurationInSecs()));
         metadata.put("config.failureRateThresholdPercent",
                 Integer.toString(config.failureRateThresholdPercent()));
         metadata.put("config.slowCallThresholdInSecs", Long.toString(config.slowCallThresholdInSecs()));

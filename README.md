@@ -16,7 +16,9 @@ Configuration is supplied through `CircuitBreakerConfig` and resolved at runtime
 | `mode` | — | `LIVE` |
 | `failureThresholdCount` | `DEFAULT_FAILURE_THRESHOLD_COUNT` | `5` |
 | `minimumNumberOfCalls` | `DEFAULT_MINIMUM_NUMBER_OF_CALLS` | `10` |
+| `slidingWindowType` | `DEFAULT_SLIDING_WINDOW_TYPE` | `COUNT_BASED` |
 | `slidingWindowSizeInCalls` | `DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS` | `100` |
+| `slidingWindowDurationInSecs` | `DEFAULT_SLIDING_WINDOW_DURATION_IN_SECS` | `60` |
 | `failureRateThresholdPercent` | `DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT` | `50` |
 | `slowCallThresholdInSecs` | `DEFAULT_SLOW_CALL_THRESHOLD_IN_SECS` | `2` |
 | `slowCallRateThresholdPercent` | `DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT` | `50` |
@@ -31,6 +33,57 @@ Constants for all defaults are defined on `CircuitBreakerConfig` (for example
 `CircuitBreakerConfig.DEFAULT_FAILURE_THRESHOLD_COUNT`,
 `CircuitBreakerConfig.DEFAULT_OPEN_STATE_DURATION_IN_SECS`).
 
+### Sliding window (CLOSED state only)
+
+Failure rate and slow-call rate are computed from a **sliding window** while the circuit is
+**CLOSED**. **HALF_OPEN** uses trial call counters (`halfOpenMaxCallsCount`,
+`halfOpenSuccessThresholdCount`); **OPEN** uses `openUntil` timeout only.
+
+Set `slidingWindowType` to choose how recent calls are tracked:
+
+| Type | Config | Behavior |
+|------|--------|----------|
+| `COUNT_BASED` | `slidingWindowSizeInCalls` | Rates over the last N recorded calls (ring buffer). |
+| `TIME_BASED` | `slidingWindowDurationInSecs` | Rates over calls recorded within the configured duration. |
+
+**Count-based example** — open when half of the last 20 calls fail or are slow:
+
+```java
+CircuitBreakerConfig.builder()
+    .slidingWindowType(SlidingWindowType.COUNT_BASED)
+    .slidingWindowSizeInCalls(20)
+    .minimumNumberOfCalls(10)
+    .failureRateThresholdPercent(50)
+    .slowCallRateThresholdPercent(50)
+    .slowCallThresholdInSecs(2)
+    .build();
+```
+
+**Time-based example** — open when half of calls in the last 60 seconds fail or are slow:
+
+```java
+CircuitBreakerConfig.builder()
+    .slidingWindowType(SlidingWindowType.TIME_BASED)
+    .slidingWindowDurationInSecs(60)
+    .minimumNumberOfCalls(10)
+    .failureRateThresholdPercent(50)
+    .slowCallRateThresholdPercent(50)
+    .slowCallThresholdInSecs(2)
+    .build();
+```
+
+Spring Boot (`application.yml`):
+
+```yaml
+resilience:
+  circuitbreaker:
+    defaults:
+      sliding-window-type: COUNT_BASED   # or TIME_BASED
+      sliding-window-size-in-calls: 20   # COUNT_BASED
+      sliding-window-duration-in-secs: 60  # TIME_BASED
+      minimum-number-of-calls: 10
+```
+
 ### When the circuit opens
 
 While the circuit is **CLOSED**, it moves to **OPEN** when **any** of the following is true:
@@ -41,10 +94,12 @@ While the circuit is **CLOSED**, it moves to **OPEN** when **any** of the follow
 3. `totalCallCount >= minimumNumberOfCalls` **and**
    `slowCallRate >= slowCallRateThresholdPercent`
 
-Failure rate and slow-call rate are computed from a sliding window of the most recent
-`slidingWindowSizeInCalls` calls.
+Failure rate and slow-call rate are computed from the sliding window described above.
+Rate-based transitions require at least `minimumNumberOfCalls` in the window.
+`failureThresholdCount` still opens the circuit immediately (absolute threshold).
 
 While **HALF_OPEN**, a single failed trial call immediately reopens the circuit.
+Trial success/failure uses `halfOpenAttemptCount` and `halfOpenSuccessCount`, not the sliding window.
 
 ### State lifecycle
 

@@ -2,6 +2,7 @@ package com.blackblacktiger.circuitbreaker.spring;
 
 import com.blackblacktiger.circuitbreaker.config.CircuitBreakerConfig;
 import com.blackblacktiger.circuitbreaker.core.CircuitBreakerMode;
+import com.blackblacktiger.circuitbreaker.window.SlidingWindowType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -80,7 +81,9 @@ public class CircuitBreakerProperties {
                 .mode(defaults.getMode())
                 .failureThresholdCount(defaults.getFailureThresholdCount())
                 .minimumNumberOfCalls(defaults.getMinimumNumberOfCalls())
+                .slidingWindowType(defaults.getSlidingWindowType())
                 .slidingWindowSizeInCalls(defaults.getSlidingWindowSizeInCalls())
+                .slidingWindowDurationInSecs(defaults.getSlidingWindowDurationInSecs())
                 .failureRateThresholdPercent(defaults.getFailureRateThresholdPercent())
                 .openStateDurationInSecs(defaults.getOpenStateDurationInSecs())
                 .halfOpenMaxCallsCount(defaults.getHalfOpenMaxCallsCount())
@@ -101,6 +104,8 @@ public class CircuitBreakerProperties {
 
         private CircuitBreakerMode mode = CircuitBreakerMode.LIVE;
 
+        private SlidingWindowType slidingWindowType = CircuitBreakerConfig.DEFAULT_SLIDING_WINDOW_TYPE;
+
         @Min(1)
         private int failureThresholdCount = CircuitBreakerConfig.DEFAULT_FAILURE_THRESHOLD_COUNT;
 
@@ -109,6 +114,9 @@ public class CircuitBreakerProperties {
 
         @Min(1)
         private int slidingWindowSizeInCalls = CircuitBreakerConfig.DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS;
+
+        @Min(1)
+        private long slidingWindowDurationInSecs = CircuitBreakerConfig.DEFAULT_SLIDING_WINDOW_DURATION_IN_SECS;
 
         @Min(0)
         @Max(100)
@@ -140,6 +148,14 @@ public class CircuitBreakerProperties {
             this.mode = mode;
         }
 
+        public SlidingWindowType getSlidingWindowType() {
+            return slidingWindowType;
+        }
+
+        public void setSlidingWindowType(SlidingWindowType slidingWindowType) {
+            this.slidingWindowType = slidingWindowType;
+        }
+
         public int getFailureThresholdCount() {
             return failureThresholdCount;
         }
@@ -162,6 +178,14 @@ public class CircuitBreakerProperties {
 
         public void setSlidingWindowSizeInCalls(int slidingWindowSizeInCalls) {
             this.slidingWindowSizeInCalls = slidingWindowSizeInCalls;
+        }
+
+        public long getSlidingWindowDurationInSecs() {
+            return slidingWindowDurationInSecs;
+        }
+
+        public void setSlidingWindowDurationInSecs(long slidingWindowDurationInSecs) {
+            this.slidingWindowDurationInSecs = slidingWindowDurationInSecs;
         }
 
         public int getFailureRateThresholdPercent() {
