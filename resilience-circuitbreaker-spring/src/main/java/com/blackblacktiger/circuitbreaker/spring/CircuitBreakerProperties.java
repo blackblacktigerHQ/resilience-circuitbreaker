@@ -224,8 +224,24 @@ public class CircuitBreakerProperties {
     @Validated
     public static class Redis {
 
+        /** Optional full URI override; when set, host/port/password are ignored. */
+        private String url;
+
         @NotBlank
-        private String url = "redis://localhost:6379";
+        private String host = "localhost";
+
+        @Min(1)
+        @Max(65535)
+        private int port = 6379;
+
+        private String username;
+
+        private String password;
+
+        @Min(0)
+        private int database = 0;
+
+        private boolean ssl;
 
         public String getUrl() {
             return url;
@@ -233,6 +249,54 @@ public class CircuitBreakerProperties {
 
         public void setUrl(String url) {
             this.url = url;
+        }
+
+        public String getHost() {
+            return host;
+        }
+
+        public void setHost(String host) {
+            this.host = host;
+        }
+
+        public int getPort() {
+            return port;
+        }
+
+        public void setPort(int port) {
+            this.port = port;
+        }
+
+        public String getUsername() {
+            return username;
+        }
+
+        public void setUsername(String username) {
+            this.username = username;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        public int getDatabase() {
+            return database;
+        }
+
+        public void setDatabase(int database) {
+            this.database = database;
+        }
+
+        public boolean isSsl() {
+            return ssl;
+        }
+
+        public void setSsl(boolean ssl) {
+            this.ssl = ssl;
         }
     }
 

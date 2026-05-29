@@ -197,13 +197,38 @@ Configure global defaults in `application.yml`:
 resilience:
   circuitbreaker:
     enabled: true
-    store-type: memory   # or redis
+    store-type: redis   # use memory only for single-instance local dev
     defaults:
       failure-threshold-count: 5
       minimum-number-of-calls: 10
       open-state-duration-in-secs: 60
     redis:
-      url: redis://localhost:6379
+      host: localhost
+      port: 6379
+      database: 0
+      # password: secret
+      # url: redis://user:secret@redis-host:6379/0   # optional full URI override
+```
+
+For Redis, add `resilience-circuitbreaker-redis` to the classpath and set `store-type: redis`.
+Connection details use **host/port/password** (Spring-friendly) or a single **`url`** override
+(Lettuce URI — useful for TLS, ACL usernames, or cloud provider connection strings).
+
+**In-memory vs Redis:** the in-memory store keeps state inside each JVM. It works for local
+development or a single replica, but **not** for distributed Spring Boot (multiple pods/instances)
+because each instance tracks its own failure counts and OPEN/CLOSED state independently.
+Use Redis (or another shared `CircuitBreakerStateStore`) when replicas must share one circuit
+per resource key.
+
+```yaml
+resilience:
+  circuitbreaker:
+    store-type: redis
+    redis:
+      host: redis.internal
+      port: 6379
+      password: ${REDIS_PASSWORD}
+      database: 0
 ```
 
 Customize thresholds at runtime on the auto-configured repository (do not declare a second
@@ -287,6 +312,22 @@ See [`examples/spring-boot-example`](examples/spring-boot-example) for:
 - Programmatic ticket creation (`POST /api/tickets`)
 - SpEL template execution (`POST /api/templates/execute`)
 
+**Redis-backed (default — shared state across instances):**
+
 ```bash
-mvn -pl examples/spring-boot-example spring-boot:run
+cd examples/spring-boot-example
+docker compose up -d
+mvn spring-boot:run
 ```
+
+Circuit state is stored under Redis hash keys such as
+`cb:GLOBAL:EXTERNAL_API:slack.sendMessage:state`.
+
+**In-memory (single JVM only, no Redis):**
+
+```bash
+mvn -pl examples/spring-boot-example spring-boot:run -Dspring-boot.run.profiles=memory
+```
+
+Use the `memory` profile only for local single-instance runs. It does not share state across
+replicas in a distributed deployment.

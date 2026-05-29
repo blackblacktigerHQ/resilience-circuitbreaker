@@ -21,7 +21,7 @@ public class RedisCircuitBreakerAutoConfiguration {
     @Bean(destroyMethod = "shutdown")
     @ConditionalOnMissingBean(name = "circuitBreakerRedisClient")
     public RedisClient circuitBreakerRedisClient(CircuitBreakerProperties properties) {
-        return RedisClient.create(properties.getRedis().getUrl());
+        return RedisClient.create(CircuitBreakerRedisUriResolver.resolve(properties.getRedis()));
     }
 
     @Bean(destroyMethod = "close")

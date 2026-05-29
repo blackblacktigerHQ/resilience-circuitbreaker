@@ -8,11 +8,19 @@ server:
 resilience:
   circuitbreaker:
     enabled: true
-    store-type: memory
+    store-type: redis
     defaults:
       failure-threshold-count: 5
       minimum-number-of-calls: 10
       open-state-duration-in-secs: 60
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      # password: ${REDIS_PASSWORD:}
+      # username: default
+      # ssl: false
+      # url: redis://localhost:6379   # optional full URI override
     health:
       enabled: true
     metrics:
