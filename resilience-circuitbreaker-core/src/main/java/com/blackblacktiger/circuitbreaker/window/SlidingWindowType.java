@@ -9,5 +9,5 @@ public enum SlidingWindowType {
     COUNT_BASED,
 
     /** Retains calls recorded within a configured duration. */
-    TIME_BASEED
+    TIME_BASED
 }

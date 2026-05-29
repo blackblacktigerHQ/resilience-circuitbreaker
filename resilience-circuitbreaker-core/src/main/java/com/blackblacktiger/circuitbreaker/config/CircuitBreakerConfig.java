@@ -5,6 +5,7 @@ import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
 import com.blackblacktiger.circuitbreaker.window.SlidingWindowType;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;

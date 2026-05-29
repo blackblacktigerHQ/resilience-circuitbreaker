@@ -10,6 +10,7 @@ import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
 import com.blackblacktiger.circuitbreaker.store.CircuitBreakerStateSnapshot;
 import com.blackblacktiger.circuitbreaker.store.HalfOpenTrialResult;
 import com.blackblacktiger.circuitbreaker.store.CircuitBreakerStateStore;
+import com.blackblacktiger.circuitbreaker.store.StateStoreSupport;
 import com.blackblacktiger.circuitbreaker.time.ClockProvider;
 
 import java.time.Duration;
@@ -156,9 +157,7 @@ final class DefaultCircuitBreaker implements CircuitBreaker {
 
     private CircuitBreakerStateSnapshot refreshSnapshot() {
         CircuitBreakerStateSnapshot snapshot = stateStore.get(resourceKey);
-        CircuitBreakerConfig config = config();
-        snapshot = CircuitBreakerStateMachine.refreshClosedWindow(snapshot, config, clockProvider.now());
-        return CircuitBreakerStateMachine.maybeTransitionFromOpen(snapshot, clockProvider.now());
+        return StateStoreSupport.refreshForRead(snapshot, config(), clockProvider);
     }
 
     private void publishOutcomeEvents(

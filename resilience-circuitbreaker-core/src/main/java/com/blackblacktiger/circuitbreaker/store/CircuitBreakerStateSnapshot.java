@@ -9,7 +9,19 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Snapshot of circuit breaker state for a resource.
+ * Point-in-time view of circuit breaker state for one resource.
+ *
+ * <p>Counter semantics depend on {@link #state()}:
+ * <ul>
+ *   <li>{@link com.blackblacktiger.circuitbreaker.core.CircuitBreakerState#CLOSED CLOSED} —
+ *       {@code failureCount}, {@code successCount}, {@code slowCallCount}, and {@code totalCallCount}
+ *       mirror the sliding window; {@link #slidingWindow()} holds window storage.</li>
+ *   <li>{@link com.blackblacktiger.circuitbreaker.core.CircuitBreakerState#HALF_OPEN HALF_OPEN} —
+ *       {@code halfOpenAttemptCount} and {@code halfOpenSuccessCount} track trial calls; window
+ *       counters are not updated.</li>
+ *   <li>{@link com.blackblacktiger.circuitbreaker.core.CircuitBreakerState#OPEN OPEN} —
+ *       {@code openUntil} defines when the circuit may move to HALF_OPEN; call counters are unchanged.</li>
+ * </ul>
  */
 public final class CircuitBreakerStateSnapshot {
 
@@ -65,50 +77,62 @@ public final class CircuitBreakerStateSnapshot {
         return state;
     }
 
+    /** Failures in the current sliding window (CLOSED) or last window snapshot before transition. */
     public long failureCount() {
         return failureCount;
     }
 
+    /** Successes in the current sliding window. */
     public long successCount() {
         return successCount;
     }
 
+    /** Slow calls in the current sliding window. */
     public long slowCallCount() {
         return slowCallCount;
     }
 
+    /** Total completed calls represented by the window counters. */
     public long totalCallCount() {
         return totalCallCount;
     }
 
+    /** Trial calls attempted while HALF_OPEN. */
     public long halfOpenAttemptCount() {
         return halfOpenAttemptCount;
     }
 
+    /** Successful trial calls while HALF_OPEN. */
     public long halfOpenSuccessCount() {
         return halfOpenSuccessCount;
     }
 
+    /** When the circuit last entered {@link #state()}. */
     public Instant stateChangedAt() {
         return stateChangedAt;
     }
 
+    /** While OPEN, instant after which the circuit may transition to HALF_OPEN; otherwise {@code null}. */
     public Instant openUntil() {
         return openUntil;
     }
 
+    /** Reason recorded for the most recent state transition. */
     public String lastTransitionReason() {
         return lastTransitionReason;
     }
 
+    /** Sliding-window payload while CLOSED; {@code null} after a window reset or before the first CLOSED call. */
     public SlidingWindowSnapshot slidingWindow() {
         return slidingWindow;
     }
 
+    /** Failure rate (0–100) derived from {@link #failureCount()} and {@link #totalCallCount()}. */
     public double failureRate() {
         return SlidingWindowMetrics.ratePercentage(failureCount, totalCallCount);
     }
 
+    /** Slow-call rate (0–100) derived from {@link #slowCallCount()} and {@link #totalCallCount()}. */
     public double slowCallRate() {
         return SlidingWindowMetrics.ratePercentage(slowCallCount, totalCallCount);
     }

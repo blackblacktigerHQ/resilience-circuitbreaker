@@ -22,7 +22,7 @@ public record SlidingWindowMetrics(
         return (numerator * 100.0) / denominator;
     }
 
-    static double ratePercentage(long numerator, long denominator) {
+    public static double ratePercentage(long numerator, long denominator) {
         return ratePercent(numerator, denominator);
     }
 

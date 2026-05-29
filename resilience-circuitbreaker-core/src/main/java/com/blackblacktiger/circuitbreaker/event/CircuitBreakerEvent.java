@@ -12,7 +12,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Immutable circuit breaker event emitted to publishers.
+ * Immutable circuit breaker event emitted to {@link CircuitBreakerEventPublisher} implementations.
+ *
+ * <p>Call-related events include snapshot counters and rates at emit time. {@link #metadata()} may
+ * contain calibration keys (prefixed {@code config.} or {@code snapshot.}) on state transitions and
+ * DRY_RUN events — see the README DRY_RUN section for the full key set.
  */
 public final class CircuitBreakerEvent {
 
@@ -58,6 +62,7 @@ public final class CircuitBreakerEvent {
         return new Builder(type, resourceKey);
     }
 
+    /** Unique id for this event instance. */
     public UUID eventId() {
         return eventId;
     }
@@ -70,10 +75,12 @@ public final class CircuitBreakerEvent {
         return resourceKey;
     }
 
+    /** Previous state; set for {@link CircuitBreakerEventType#STATE_CHANGED}. */
     public CircuitBreakerState oldState() {
         return oldState;
     }
 
+    /** New state; set for {@link CircuitBreakerEventType#STATE_CHANGED}. */
     public CircuitBreakerState newState() {
         return newState;
     }
@@ -90,38 +97,47 @@ public final class CircuitBreakerEvent {
         return timestamp;
     }
 
+    /** Window failure count at event time. */
     public long failureCount() {
         return failureCount;
     }
 
+    /** Window success count at event time. */
     public long successCount() {
         return successCount;
     }
 
+    /** Window slow-call count at event time. */
     public long slowCallCount() {
         return slowCallCount;
     }
 
+    /** Window total call count at event time. */
     public long totalCallCount() {
         return totalCallCount;
     }
 
+    /** Failure rate (0–100) at event time. */
     public double failureRate() {
         return failureRate;
     }
 
+    /** Slow-call rate (0–100) at event time. */
     public double slowCallRate() {
         return slowCallRate;
     }
 
+    /** Completed call duration in milliseconds; {@code null} when not applicable. */
     public Long durationMillis() {
         return durationMillis;
     }
 
+    /** Simple name of the exception class for failure events. */
     public String exceptionClass() {
         return exceptionClass;
     }
 
+    /** Optional key-value context (for example DRY_RUN calibration config snapshots). */
     public Map<String, String> metadata() {
         return metadata;
     }

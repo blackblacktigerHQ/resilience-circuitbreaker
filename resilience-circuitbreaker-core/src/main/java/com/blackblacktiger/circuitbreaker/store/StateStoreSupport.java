@@ -26,6 +26,18 @@ public final class StateStoreSupport {
         return CircuitBreakerStateMachine.maybeTransitionFromOpen(current, now);
     }
 
+    /**
+     * Refreshes timed transitions and time-based sliding-window eviction for read paths that have config.
+     */
+    public static CircuitBreakerStateSnapshot refreshForRead(
+            CircuitBreakerStateSnapshot snapshot,
+            CircuitBreakerConfig config,
+            ClockProvider clockProvider) {
+        Instant now = clockProvider.now();
+        snapshot = CircuitBreakerStateMachine.refreshClosedWindow(snapshot, config, now);
+        return CircuitBreakerStateMachine.maybeTransitionFromOpen(snapshot, now);
+    }
+
     public static CircuitBreakerStateSnapshot applySuccessUpdate(
             CircuitBreakerStateSnapshot snapshot,
             CircuitBreakerConfig config,
