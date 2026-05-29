@@ -2,10 +2,8 @@ package com.blackblacktiger.circuitbreaker.core;
 
 import com.blackblacktiger.circuitbreaker.config.CircuitBreakerConfigRepository;
 import com.blackblacktiger.circuitbreaker.event.CircuitBreakerEventPublisher;
-import com.blackblacktiger.circuitbreaker.policy.TransitionPolicies;
 import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
 import com.blackblacktiger.circuitbreaker.store.CircuitBreakerStateStore;
-import com.blackblacktiger.circuitbreaker.store.StateStoreSupport;
 import com.blackblacktiger.circuitbreaker.time.ClockProvider;
 
 import java.util.Map;
@@ -41,7 +39,6 @@ public final class DefaultCircuitBreakerRegistry implements CircuitBreakerRegist
         this.stateStore = Objects.requireNonNull(stateStore, "stateStore");
         this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher");
         this.clockProvider = Objects.requireNonNull(clockProvider, "clockProvider");
-        StateStoreSupport.useTransitionPolicy(TransitionPolicies.defaultPolicy());
     }
 
     @Override

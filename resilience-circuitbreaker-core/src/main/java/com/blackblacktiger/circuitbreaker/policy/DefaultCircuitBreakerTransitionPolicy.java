@@ -4,6 +4,8 @@ import com.blackblacktiger.circuitbreaker.config.CircuitBreakerConfig;
 import com.blackblacktiger.circuitbreaker.core.CircuitBreakerState;
 import com.blackblacktiger.circuitbreaker.window.SlidingWindowMetrics;
 
+import java.time.Instant;
+
 /**
  * Default transition rules matching the library's standard circuit breaker behavior.
  */
