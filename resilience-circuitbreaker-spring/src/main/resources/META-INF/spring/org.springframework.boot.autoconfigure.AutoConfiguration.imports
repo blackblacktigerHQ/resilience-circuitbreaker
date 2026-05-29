@@ -1,0 +1,3 @@
+com.blackblacktiger.circuitbreaker.spring.CircuitBreakerAutoConfiguration
+com.blackblacktiger.circuitbreaker.spring.RedisCircuitBreakerAutoConfiguration
+com.blackblacktiger.circuitbreaker.spring.actuator.CircuitBreakerActuatorAutoConfiguration

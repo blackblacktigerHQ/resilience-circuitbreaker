@@ -12,6 +12,5 @@ public final class NoOpCircuitBreakerEventPublisher implements CircuitBreakerEve
 
     @Override
     public void publish(CircuitBreakerEvent event) {
-        // no-op
     }
 }

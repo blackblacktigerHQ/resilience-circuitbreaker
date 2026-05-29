@@ -5,6 +5,7 @@ import com.blackblacktiger.circuitbreaker.exception.CircuitBreakerStoreException
 import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
 import com.blackblacktiger.circuitbreaker.store.CircuitBreakerStateSnapshot;
 import com.blackblacktiger.circuitbreaker.store.CircuitBreakerStateStore;
+import com.blackblacktiger.circuitbreaker.store.HalfOpenTrialResult;
 import com.blackblacktiger.circuitbreaker.store.StateStoreSupport;
 import com.blackblacktiger.circuitbreaker.time.ClockProvider;
 import io.lettuce.core.RedisException;
@@ -83,7 +84,18 @@ public final class RedisCircuitBreakerStateStore implements CircuitBreakerStateS
 
     @Override
     public CircuitBreakerStateSnapshot acquireHalfOpenTrial(ResourceKey resourceKey, CircuitBreakerConfig config) {
-        return execute(resourceKey, snapshot -> StateStoreSupport.applyHalfOpenTrial(snapshot, config));
+        return tryAcquireHalfOpenTrial(resourceKey, config).snapshot();
+    }
+
+    @Override
+    public HalfOpenTrialResult tryAcquireHalfOpenTrial(ResourceKey resourceKey, CircuitBreakerConfig config) {
+        HalfOpenTrialResult[] holder = new HalfOpenTrialResult[1];
+        execute(resourceKey, snapshot -> {
+            HalfOpenTrialResult trial = StateStoreSupport.tryAcquireHalfOpenTrial(snapshot, config);
+            holder[0] = trial;
+            return trial.granted() ? trial.snapshot() : snapshot;
+        });
+        return holder[0] != null ? holder[0] : new HalfOpenTrialResult(false, get(resourceKey));
     }
 
     private CircuitBreakerStateSnapshot execute(ResourceKey resourceKey, UnaryOperator<CircuitBreakerStateSnapshot> updater) {

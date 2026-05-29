@@ -14,12 +14,15 @@ Configuration is supplied through `CircuitBreakerConfig` and resolved at runtime
 | Setting | Default constant | Default value |
 |---------|------------------|---------------|
 | `mode` | — | `LIVE` |
-| `failureThresholdCount` | `DEFAULT_FAILURE_THRESHOLD_COUNT` | `5` |
+| `failureCountThreshold` | `DEFAULT_FAILURE_COUNT_THRESHOLD` | `5` |
 | `minimumNumberOfCalls` | `DEFAULT_MINIMUM_NUMBER_OF_CALLS` | `10` |
+| `slidingWindowType` | `DEFAULT_SLIDING_WINDOW_TYPE` | `COUNT_BASED` |
 | `slidingWindowSizeInCalls` | `DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS` | `100` |
-| `failureRateThresholdPercent` | `DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT` | `50` |
+| `slidingWindowDurationInSecs` | `DEFAULT_SLIDING_WINDOW_DURATION_IN_SECS` | `60` |
+| `failureRateThresholdPercentage` | `DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE` | `50` |
 | `slowCallThresholdInSecs` | `DEFAULT_SLOW_CALL_THRESHOLD_IN_SECS` | `2` |
-| `slowCallRateThresholdPercent` | `DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT` | `50` |
+| `slowCallCountThreshold` | `DEFAULT_SLOW_CALL_COUNT_THRESHOLD` | disabled (`Integer.MAX_VALUE`) |
+| `slowCallRateThresholdPercentage` | `DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE` | `50` |
 | `openStateDurationInSecs` | `DEFAULT_OPEN_STATE_DURATION_IN_SECS` | `60` |
 | `halfOpenMaxCallsCount` | `DEFAULT_HALF_OPEN_MAX_CALLS_COUNT` | `3` |
 | `halfOpenSuccessThresholdCount` | `DEFAULT_HALF_OPEN_SUCCESS_THRESHOLD_COUNT` | `2` |
@@ -28,23 +31,82 @@ Configuration is supplied through `CircuitBreakerConfig` and resolved at runtime
 | `eventPublishingEnabled` | — | `true` |
 
 Constants for all defaults are defined on `CircuitBreakerConfig` (for example
-`CircuitBreakerConfig.DEFAULT_FAILURE_THRESHOLD_COUNT`,
+`CircuitBreakerConfig.DEFAULT_FAILURE_COUNT_THRESHOLD`,
 `CircuitBreakerConfig.DEFAULT_OPEN_STATE_DURATION_IN_SECS`).
+
+### Sliding window (CLOSED state only)
+
+Failure rate and slow-call rate are computed from a **sliding window** while the circuit is
+**CLOSED**. **HALF_OPEN** uses trial call counters (`halfOpenMaxCallsCount`,
+`halfOpenSuccessThresholdCount`); **OPEN** uses `openUntil` timeout only.
+
+Set `slidingWindowType` to choose how recent calls are tracked:
+
+| Type | Config | Behavior |
+|------|--------|----------|
+| `COUNT_BASED` | `slidingWindowSizeInCalls` | Rates over the last N recorded calls (ring buffer). |
+| `TIME_BASED` | `slidingWindowDurationInSecs` | Rates over calls recorded within the configured duration. |
+
+**Count-based example** — open when half of the last 20 calls fail or are slow:
+
+```java
+CircuitBreakerConfig.builder()
+    .slidingWindowType(SlidingWindowType.COUNT_BASED)
+    .slidingWindowSizeInCalls(20)
+    .minimumNumberOfCalls(10)
+    .failureRateThresholdPercentage(50)
+    .slowCallRateThresholdPercentage(50)
+    .slowCallThresholdInSecs(2)
+    .build();
+```
+
+**Time-based example** — open when half of calls in the last 60 seconds fail or are slow:
+
+```java
+CircuitBreakerConfig.builder()
+    .slidingWindowType(SlidingWindowType.TIME_BASED)
+    .slidingWindowDurationInSecs(60)
+    .minimumNumberOfCalls(10)
+    .failureRateThresholdPercentage(50)
+    .slowCallRateThresholdPercentage(50)
+    .slowCallThresholdInSecs(2)
+    .build();
+```
+
+Spring Boot (`application.yml`):
+
+```yaml
+resilience:
+  circuitbreaker:
+    defaults:
+      sliding-window-type: COUNT_BASED   # or TIME_BASED
+      sliding-window-size-in-calls: 20   # COUNT_BASED
+      sliding-window-duration-in-secs: 60  # TIME_BASED
+      minimum-number-of-calls: 10
+```
 
 ### When the circuit opens
 
 While the circuit is **CLOSED**, it moves to **OPEN** when **any** of the following is true:
 
-1. `failureCount >= failureThresholdCount`
+1. `failureCount >= failureCountThreshold` (absolute; ignores `minimumNumberOfCalls`)
 2. `totalCallCount >= minimumNumberOfCalls` **and**
-   `failureRate >= failureRateThresholdPercent`
+   `failureRatePercentage >= failureRateThresholdPercentage`
 3. `totalCallCount >= minimumNumberOfCalls` **and**
-   `slowCallRate >= slowCallRateThresholdPercent`
+   `slowCallCount >= slowCallCountThreshold` (when enabled; default disabled)
+4. `totalCallCount >= minimumNumberOfCalls` **and**
+   `slowCallRatePercentage >= slowCallRateThresholdPercentage`
 
-Failure rate and slow-call rate are computed from a sliding window of the most recent
-`slidingWindowSizeInCalls` calls.
+Failure rate and slow-call rate are computed from the sliding window described above.
+Rate-based and slow-call-count transitions require at least `minimumNumberOfCalls` in the window.
+`failureCountThreshold` opens the circuit immediately (absolute safety threshold).
+
+State transitions are evaluated by an internal `CircuitBreakerTransitionPolicy` (default
+implementation preserves the rules above). Sliding windows supply metrics only; they do not
+decide transitions.
 
 While **HALF_OPEN**, a single failed trial call immediately reopens the circuit.
+Trial success/failure uses `halfOpenAttemptCount` and `halfOpenSuccessCount`, not the sliding window.
 
 ### State lifecycle
 
@@ -181,12 +243,61 @@ registry.get(key).execute(() -> client.sendMessage(request));
 
 ### Spring setup
 
-Import `CircuitBreakerAutoConfiguration` and customize thresholds on the auto-configured
-repository (do not declare a second `circuitBreakerConfigRepository` bean):
+Add the Spring Boot starter (auto-configuration is discovered automatically):
+
+```xml
+<dependency>
+    <groupId>com.blackblacktiger</groupId>
+    <artifactId>resilience-circuitbreaker-spring-boot-starter</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+</dependency>
+```
+
+Configure global defaults in `application.yml`:
+
+```yaml
+resilience:
+  circuitbreaker:
+    enabled: true
+    store-type: redis   # use memory only for single-instance local dev
+    defaults:
+      failure-threshold-count: 5
+      minimum-number-of-calls: 10
+      open-state-duration-in-secs: 60
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      # password: secret
+      # url: redis://user:secret@redis-host:6379/0   # optional full URI override
+```
+
+For Redis, add `resilience-circuitbreaker-redis` to the classpath and set `store-type: redis`.
+Connection details use **host/port/password** (Spring-friendly) or a single **`url`** override
+(Lettuce URI — useful for TLS, ACL usernames, or cloud provider connection strings).
+
+**In-memory vs Redis:** the in-memory store keeps state inside each JVM. It works for local
+development or a single replica, but **not** for distributed Spring Boot (multiple pods/instances)
+because each instance tracks its own failure counts and OPEN/CLOSED state independently.
+Use Redis (or another shared `CircuitBreakerStateStore`) when replicas must share one circuit
+per resource key.
+
+```yaml
+resilience:
+  circuitbreaker:
+    store-type: redis
+    redis:
+      host: redis.internal
+      port: 6379
+      password: ${REDIS_PASSWORD}
+      database: 0
+```
+
+Customize thresholds at runtime on the auto-configured repository (do not declare a second
+`circuitBreakerConfigRepository` bean unless you replace the default with `@Primary`):
 
 ```java
 @SpringBootApplication
-@Import(CircuitBreakerAutoConfiguration.class)
 public class Application { ... }
 
 @Configuration
@@ -204,6 +315,35 @@ class DemoConfig {
         };
     }
 }
+```
+
+Replace any default bean by providing your own and marking it `@Primary`, or set
+`resilience.circuitbreaker.enabled=false` to disable auto-configuration entirely.
+
+### Actuator health and metrics
+
+Add `spring-boot-starter-actuator`. When a `MeterRegistry` is present, the starter
+records event counters (`circuitbreaker.calls.blocked`, `circuitbreaker.calls.success`, etc.)
+and registry gauges (`circuitbreaker.open.count`, `circuitbreaker.known.count`).
+
+Health indicator `circuitBreaker` reports **DEGRADED** when any known circuit is OPEN:
+
+```yaml
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  health:
+    circuitbreaker:
+      enabled: true
+
+resilience:
+  circuitbreaker:
+    health:
+      enabled: true
+    metrics:
+      enabled: true
 ```
 
 `@CircuitProtected(mode = CircuitBreakerMode.DRY_RUN)` overrides the config mode for that
@@ -234,6 +374,22 @@ See [`examples/spring-boot-example`](examples/spring-boot-example) for:
 - Programmatic ticket creation (`POST /api/tickets`)
 - SpEL template execution (`POST /api/templates/execute`)
 
+**Redis-backed (default — shared state across instances):**
+
 ```bash
-mvn -pl examples/spring-boot-example spring-boot:run
+cd examples/spring-boot-example
+docker compose up -d
+mvn spring-boot:run
 ```
+
+Circuit state is stored under Redis hash keys such as
+`cb:GLOBAL:EXTERNAL_API:slack.sendMessage:state`.
+
+**In-memory (single JVM only, no Redis):**
+
+```bash
+mvn -pl examples/spring-boot-example spring-boot:run -Dspring-boot.run.profiles=memory
+```
+
+Use the `memory` profile only for local single-instance runs. It does not share state across
+replicas in a distributed deployment.

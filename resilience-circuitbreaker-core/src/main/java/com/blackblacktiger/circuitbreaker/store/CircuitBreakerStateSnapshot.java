@@ -1,14 +1,27 @@
 package com.blackblacktiger.circuitbreaker.store;
 
-import com.blackblacktiger.circuitbreaker.config.CircuitBreakerConfig;
 import com.blackblacktiger.circuitbreaker.core.CircuitBreakerState;
 import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
+import com.blackblacktiger.circuitbreaker.window.SlidingWindowMetrics;
+import com.blackblacktiger.circuitbreaker.window.SlidingWindowSnapshot;
 
-import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 
 /**
- * Snapshot of circuit breaker state for a resource.
+ * Point-in-time view of circuit breaker state for one resource.
+ *
+ * <p>Counter semantics depend on {@link #state()}:
+ * <ul>
+ *   <li>{@link com.blackblacktiger.circuitbreaker.core.CircuitBreakerState#CLOSED CLOSED} —
+ *       {@code failureCount}, {@code successCount}, {@code slowCallCount}, and {@code totalCallCount}
+ *       mirror the sliding window; {@link #slidingWindow()} holds window storage.</li>
+ *   <li>{@link com.blackblacktiger.circuitbreaker.core.CircuitBreakerState#HALF_OPEN HALF_OPEN} —
+ *       {@code halfOpenAttemptCount} and {@code halfOpenSuccessCount} track trial calls; window
+ *       counters are not updated.</li>
+ *   <li>{@link com.blackblacktiger.circuitbreaker.core.CircuitBreakerState#OPEN OPEN} —
+ *       {@code openUntil} defines when the circuit may move to HALF_OPEN; call counters are unchanged.</li>
+ * </ul>
  */
 public final class CircuitBreakerStateSnapshot {
 
@@ -23,10 +36,7 @@ public final class CircuitBreakerStateSnapshot {
     private final Instant stateChangedAt;
     private final Instant openUntil;
     private final String lastTransitionReason;
-    private final boolean[] slidingWindowOutcomes;
-    private final boolean[] slidingWindowSlowFlags;
-    private final int slidingWindowIndex;
-    private final int slidingWindowFilled;
+    private final SlidingWindowSnapshot slidingWindow;
 
     private CircuitBreakerStateSnapshot(Builder builder) {
         this.resourceKey = builder.resourceKey;
@@ -40,14 +50,7 @@ public final class CircuitBreakerStateSnapshot {
         this.stateChangedAt = builder.stateChangedAt;
         this.openUntil = builder.openUntil;
         this.lastTransitionReason = builder.lastTransitionReason;
-        this.slidingWindowOutcomes = builder.slidingWindowOutcomes == null
-                ? new boolean[0]
-                : builder.slidingWindowOutcomes.clone();
-        this.slidingWindowSlowFlags = builder.slidingWindowSlowFlags == null
-                ? new boolean[0]
-                : builder.slidingWindowSlowFlags.clone();
-        this.slidingWindowIndex = builder.slidingWindowIndex;
-        this.slidingWindowFilled = builder.slidingWindowFilled;
+        this.slidingWindow = builder.slidingWindow;
     }
 
     public static Builder builder(ResourceKey resourceKey) {
@@ -74,64 +77,72 @@ public final class CircuitBreakerStateSnapshot {
         return state;
     }
 
+    /** Failures in the current sliding window (CLOSED) or last window snapshot before transition. */
     public long failureCount() {
         return failureCount;
     }
 
+    /** Successes in the current sliding window. */
     public long successCount() {
         return successCount;
     }
 
+    /** Slow calls in the current sliding window. */
     public long slowCallCount() {
         return slowCallCount;
     }
 
+    /** Total completed calls represented by the window counters. */
     public long totalCallCount() {
         return totalCallCount;
     }
 
+    /** Trial calls attempted while HALF_OPEN. */
     public long halfOpenAttemptCount() {
         return halfOpenAttemptCount;
     }
 
+    /** Successful trial calls while HALF_OPEN. */
     public long halfOpenSuccessCount() {
         return halfOpenSuccessCount;
     }
 
+    /** When the circuit last entered {@link #state()}. */
     public Instant stateChangedAt() {
         return stateChangedAt;
     }
 
+    /** While OPEN, instant after which the circuit may transition to HALF_OPEN; otherwise {@code null}. */
     public Instant openUntil() {
         return openUntil;
     }
 
+    /** Reason recorded for the most recent state transition. */
     public String lastTransitionReason() {
         return lastTransitionReason;
     }
 
-    public boolean[] slidingWindowOutcomes() {
-        return slidingWindowOutcomes.clone();
+    /** Sliding-window payload while CLOSED; {@code null} after a window reset or before the first CLOSED call. */
+    public SlidingWindowSnapshot slidingWindow() {
+        return slidingWindow;
     }
 
-    public boolean[] slidingWindowSlowFlags() {
-        return slidingWindowSlowFlags.clone();
+    /** Failure rate (0–100) derived from {@link #failureCount()} and {@link #totalCallCount()}. */
+    public double failureRate() {
+        return SlidingWindowMetrics.ratePercentage(failureCount, totalCallCount);
     }
 
-    public int slidingWindowIndex() {
-        return slidingWindowIndex;
-    }
-
-    public int slidingWindowFilled() {
-        return slidingWindowFilled;
+    /** Slow-call rate (0–100) derived from {@link #slowCallCount()} and {@link #totalCallCount()}. */
+    public double slowCallRate() {
+        return SlidingWindowMetrics.ratePercentage(slowCallCount, totalCallCount);
     }
 
     @Override
-    public boolean equals(Object o) {
-        if (this == o) {
+    public boolean equals(Object object) {
+        if (this == object) {
             return true;
         }
-        if (!(o instanceof CircuitBreakerStateSnapshot that)) {
+        if (!(object instanceof CircuitBreakerStateSnapshot that)) {
             return false;
         }
         return failureCount == that.failureCount
@@ -140,20 +151,17 @@ public final class CircuitBreakerStateSnapshot {
                 && totalCallCount == that.totalCallCount
                 && halfOpenAttemptCount == that.halfOpenAttemptCount
                 && halfOpenSuccessCount == that.halfOpenSuccessCount
-                && slidingWindowIndex == that.slidingWindowIndex
-                && slidingWindowFilled == that.slidingWindowFilled
-                && java.util.Objects.equals(resourceKey, that.resourceKey)
+                && Objects.equals(resourceKey, that.resourceKey)
                 && state == that.state
-                && java.util.Objects.equals(stateChangedAt, that.stateChangedAt)
-                && java.util.Objects.equals(openUntil, that.openUntil)
-                && java.util.Objects.equals(lastTransitionReason, that.lastTransitionReason)
-                && java.util.Arrays.equals(slidingWindowOutcomes, that.slidingWindowOutcomes)
-                && java.util.Arrays.equals(slidingWindowSlowFlags, that.slidingWindowSlowFlags);
+                && Objects.equals(stateChangedAt, that.stateChangedAt)
+                && Objects.equals(openUntil, that.openUntil)
+                && Objects.equals(lastTransitionReason, that.lastTransitionReason)
+                && Objects.equals(slidingWindow, that.slidingWindow);
     }
 
     @Override
     public int hashCode() {
-        int result = java.util.Objects.hash(
+        return Objects.hash(
                 resourceKey,
                 state,
                 failureCount,
@@ -165,25 +173,7 @@ public final class CircuitBreakerStateSnapshot {
                 stateChangedAt,
                 openUntil,
                 lastTransitionReason,
-                slidingWindowIndex,
-                slidingWindowFilled);
-        result = 31 * result + java.util.Arrays.hashCode(slidingWindowOutcomes);
-        result = 31 * result + java.util.Arrays.hashCode(slidingWindowSlowFlags);
-        return result;
-    }
-
-    public double failureRate() {
-        if (totalCallCount == 0) {
-            return 0.0;
-        }
-        return (failureCount * 100.0) / totalCallCount;
-    }
-
-    public double slowCallRate() {
-        if (totalCallCount == 0) {
-            return 0.0;
-        }
-        return (slowCallCount * 100.0) / totalCallCount;
+                slidingWindow);
     }
 
     public static final class Builder {
@@ -198,10 +188,7 @@ public final class CircuitBreakerStateSnapshot {
         private Instant stateChangedAt;
         private Instant openUntil;
         private String lastTransitionReason = "";
-        private boolean[] slidingWindowOutcomes = new boolean[0];
-        private boolean[] slidingWindowSlowFlags = new boolean[0];
-        private int slidingWindowIndex;
-        private int slidingWindowFilled;
+        private SlidingWindowSnapshot slidingWindow;
 
         public Builder(ResourceKey resourceKey) {
             this.resourceKey = resourceKey;
@@ -219,10 +206,7 @@ public final class CircuitBreakerStateSnapshot {
             this.stateChangedAt = snapshot.stateChangedAt;
             this.openUntil = snapshot.openUntil;
             this.lastTransitionReason = snapshot.lastTransitionReason;
-            this.slidingWindowOutcomes = snapshot.slidingWindowOutcomes.clone();
-            this.slidingWindowSlowFlags = snapshot.slidingWindowSlowFlags.clone();
-            this.slidingWindowIndex = snapshot.slidingWindowIndex;
-            this.slidingWindowFilled = snapshot.slidingWindowFilled;
+            this.slidingWindow = snapshot.slidingWindow;
         }
 
         public Builder state(CircuitBreakerState state) {
@@ -275,23 +259,8 @@ public final class CircuitBreakerStateSnapshot {
             return this;
         }
 
-        public Builder slidingWindowOutcomes(boolean[] slidingWindowOutcomes) {
-            this.slidingWindowOutcomes = slidingWindowOutcomes == null ? new boolean[0] : slidingWindowOutcomes.clone();
-            return this;
-        }
-
-        public Builder slidingWindowSlowFlags(boolean[] slidingWindowSlowFlags) {
-            this.slidingWindowSlowFlags = slidingWindowSlowFlags == null ? new boolean[0] : slidingWindowSlowFlags.clone();
-            return this;
-        }
-
-        public Builder slidingWindowIndex(int slidingWindowIndex) {
-            this.slidingWindowIndex = slidingWindowIndex;
-            return this;
-        }
-
-        public Builder slidingWindowFilled(int slidingWindowFilled) {
-            this.slidingWindowFilled = slidingWindowFilled;
+        public Builder slidingWindow(SlidingWindowSnapshot slidingWindow) {
+            this.slidingWindow = slidingWindow;
             return this;
         }
 

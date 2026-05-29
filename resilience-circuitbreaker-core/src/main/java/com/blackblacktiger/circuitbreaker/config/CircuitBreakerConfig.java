@@ -2,8 +2,10 @@ package com.blackblacktiger.circuitbreaker.config;
 
 import com.blackblacktiger.circuitbreaker.core.CircuitBreakerMode;
 import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
+import com.blackblacktiger.circuitbreaker.window.SlidingWindowType;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -18,29 +20,55 @@ import java.util.Set;
  *
  * <p>While {@code CLOSED}, the circuit opens when <em>any</em> of the following is true:
  * <ul>
- *   <li>{@code failureCount >= failureThresholdCount}</li>
+ *   <li>{@code failureCount >= failureCountThreshold} (absolute; ignores minimum calls)</li>
  *   <li>{@code totalCallCount >= minimumNumberOfCalls} and
- *       {@code failureRate >= failureRateThresholdPercent}</li>
+ *       {@code failureRatePercentage >= failureRateThresholdPercentage}</li>
  *   <li>{@code totalCallCount >= minimumNumberOfCalls} and
- *       {@code slowCallRate >= slowCallRateThresholdPercent}</li>
+ *       {@code slowCallCount >= slowCallCountThreshold} (when enabled)</li>
+ *   <li>{@code totalCallCount >= minimumNumberOfCalls} and
+ *       {@code slowCallRatePercentage >= slowCallRateThresholdPercentage}</li>
  * </ul>
  *
- * <p>Failure and slow-call rates are computed from a sliding window of the most recent
- * {@link #slidingWindowSizeInCalls()} calls.
+ * <p>Failure and slow-call rates are computed from a sliding window while {@code CLOSED}:
+ * {@link #slidingWindowType()} {@code COUNT_BASED} uses the last
+ * {@link #slidingWindowSizeInCalls()} calls; {@code TIME_BASED} uses calls within
+ * {@link #slidingWindowDuration()}.
  */
 public final class CircuitBreakerConfig {
 
     /** Default absolute failure count that opens the circuit. */
-    public static final int DEFAULT_FAILURE_THRESHOLD_COUNT = 5;
+    public static final int DEFAULT_FAILURE_COUNT_THRESHOLD = 5;
+
+    /**
+     * @deprecated Use {@link #DEFAULT_FAILURE_COUNT_THRESHOLD}.
+     */
+    @Deprecated
+    public static final int DEFAULT_FAILURE_THRESHOLD_COUNT = DEFAULT_FAILURE_COUNT_THRESHOLD;
 
     /** Default minimum calls required before rate-based opening is evaluated. */
     public static final int DEFAULT_MINIMUM_NUMBER_OF_CALLS = 10;
 
-    /** Default number of recent calls tracked for rate calculations. */
+    /** Default sliding window strategy. */
+    public static final SlidingWindowType DEFAULT_SLIDING_WINDOW_TYPE = SlidingWindowType.COUNT_BASED;
+
+    /** Default number of recent calls tracked for count-based rate calculations. */
     public static final int DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS = 100;
 
+    /** Default duration in seconds for time-based sliding windows. */
+    public static final int DEFAULT_SLIDING_WINDOW_DURATION_IN_SECS = 60;
+
+    /** {@link #slidingWindowDuration()} default as a {@link Duration}. */
+    public static final Duration DEFAULT_SLIDING_WINDOW_DURATION =
+            Duration.ofSeconds(DEFAULT_SLIDING_WINDOW_DURATION_IN_SECS);
+
     /** Default failure-rate threshold (0–100 percent) that can open the circuit. */
-    public static final int DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT = 50;
+    public static final int DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE = 50;
+
+    /**
+     * @deprecated Use {@link #DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE}.
+     */
+    @Deprecated
+    public static final int DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT = DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE;
 
     /** Default duration in seconds the circuit remains {@code OPEN} before moving to {@code HALF_OPEN}. */
     public static final int DEFAULT_OPEN_STATE_DURATION_IN_SECS = 60;
@@ -55,7 +83,16 @@ public final class CircuitBreakerConfig {
     public static final int DEFAULT_SLOW_CALL_THRESHOLD_IN_SECS = 2;
 
     /** Default slow-call rate threshold (0–100 percent) that can open the circuit. */
-    public static final int DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT = 50;
+    public static final int DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE = 50;
+
+    /**
+     * @deprecated Use {@link #DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE}.
+     */
+    @Deprecated
+    public static final int DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT = DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE;
+
+    /** Disabled slow-call count threshold ({@link Integer#MAX_VALUE}). */
+    public static final int DEFAULT_SLOW_CALL_COUNT_THRESHOLD = Integer.MAX_VALUE;
 
     /** {@link #openStateDuration()} default as a {@link Duration}. */
     public static final Duration DEFAULT_OPEN_STATE_DURATION =
@@ -67,15 +104,18 @@ public final class CircuitBreakerConfig {
 
     private final ResourceKey resourceKey;
     private final CircuitBreakerMode mode;
-    private final int failureThresholdCount;
+    private final int failureCountThreshold;
     private final int minimumNumberOfCalls;
+    private final SlidingWindowType slidingWindowType;
     private final int slidingWindowSizeInCalls;
-    private final int failureRateThresholdPercent;
+    private final Duration slidingWindowDuration;
+    private final int failureRateThresholdPercentage;
     private final Duration openStateDuration;
     private final int halfOpenMaxCallsCount;
     private final int halfOpenSuccessThresholdCount;
     private final Duration slowCallThreshold;
-    private final int slowCallRateThresholdPercent;
+    private final int slowCallCountThreshold;
+    private final int slowCallRateThresholdPercentage;
     private final Set<Class<? extends Throwable>> permittedExceptions;
     private final Set<Class<? extends Throwable>> ignoredExceptions;
     private final boolean eventPublishingEnabled;
@@ -83,15 +123,18 @@ public final class CircuitBreakerConfig {
     private CircuitBreakerConfig(Builder builder) {
         this.resourceKey = builder.resourceKey;
         this.mode = builder.mode;
-        this.failureThresholdCount = builder.failureThresholdCount;
+        this.failureCountThreshold = builder.failureCountThreshold;
         this.minimumNumberOfCalls = builder.minimumNumberOfCalls;
+        this.slidingWindowType = builder.slidingWindowType;
         this.slidingWindowSizeInCalls = builder.slidingWindowSizeInCalls;
-        this.failureRateThresholdPercent = builder.failureRateThresholdPercent;
+        this.slidingWindowDuration = builder.slidingWindowDuration;
+        this.failureRateThresholdPercentage = builder.failureRateThresholdPercentage;
         this.openStateDuration = builder.openStateDuration;
         this.halfOpenMaxCallsCount = builder.halfOpenMaxCallsCount;
         this.halfOpenSuccessThresholdCount = builder.halfOpenSuccessThresholdCount;
         this.slowCallThreshold = builder.slowCallThreshold;
-        this.slowCallRateThresholdPercent = builder.slowCallRateThresholdPercent;
+        this.slowCallCountThreshold = builder.slowCallCountThreshold;
+        this.slowCallRateThresholdPercentage = builder.slowCallRateThresholdPercentage;
         this.permittedExceptions = copyExceptionSet(builder.permittedExceptions);
         this.ignoredExceptions = copyExceptionSet(builder.ignoredExceptions);
         this.eventPublishingEnabled = builder.eventPublishingEnabled;
@@ -123,23 +166,67 @@ public final class CircuitBreakerConfig {
     }
 
     /** Absolute failure count that opens the circuit while {@code CLOSED}. */
-    public int failureThresholdCount() {
-        return failureThresholdCount;
+    public int failureCountThreshold() {
+        return failureCountThreshold;
     }
 
-    /** Minimum calls before failure-rate or slow-call-rate thresholds are evaluated. */
+    /**
+     * @deprecated Use {@link #failureCountThreshold()}.
+     */
+    @Deprecated
+    public int failureThresholdCount() {
+        return failureCountThreshold;
+    }
+
+    /** Minimum calls before rate-based opening thresholds are evaluated. */
     public int minimumNumberOfCalls() {
         return minimumNumberOfCalls;
     }
 
-    /** Size of the sliding window used for rate calculations, in calls. */
+    /** Sliding window strategy applied while {@code CLOSED}. */
+    public SlidingWindowType slidingWindowType() {
+        return slidingWindowType;
+    }
+
+    /** Size of a count-based sliding window, in calls. */
     public int slidingWindowSizeInCalls() {
         return slidingWindowSizeInCalls;
     }
 
+    /** Alias for {@link #slidingWindowSizeInCalls()}. */
+    public int slidingWindowSize() {
+        return slidingWindowSizeInCalls;
+    }
+
+    /** Duration of a time-based sliding window. */
+    public Duration slidingWindowDuration() {
+        return slidingWindowDuration;
+    }
+
+    /** {@link #slidingWindowDuration()} expressed in whole seconds. */
+    public long slidingWindowDurationInSecs() {
+        return slidingWindowDuration.getSeconds();
+    }
+
+    /**
+     * Earliest instant still included in a time-based sliding window relative to {@code referenceTime}.
+     */
+    public Instant slidingWindowCutoffAt(Instant referenceTime) {
+        Objects.requireNonNull(referenceTime, "referenceTime");
+        return referenceTime.minus(slidingWindowDuration);
+    }
+
     /** Failure-rate threshold (0–100 percent) after {@link #minimumNumberOfCalls()}. */
+    public int failureRateThresholdPercentage() {
+        return failureRateThresholdPercentage;
+    }
+
+    /**
+     * @deprecated Use {@link #failureRateThresholdPercentage()}.
+     */
+    @Deprecated
     public int failureRateThresholdPercent() {
-        return failureRateThresholdPercent;
+        return failureRateThresholdPercentage;
     }
 
     /** Duration the circuit stays {@code OPEN} before transitioning to {@code HALF_OPEN}. */
@@ -172,9 +259,25 @@ public final class CircuitBreakerConfig {
         return slowCallThreshold.getSeconds();
     }
 
+    /**
+     * Slow-call count threshold after {@link #minimumNumberOfCalls()}.
+     * Default {@link #DEFAULT_SLOW_CALL_COUNT_THRESHOLD} disables this rule.
+     */
+    public int slowCallCountThreshold() {
+        return slowCallCountThreshold;
+    }
+
     /** Slow-call rate threshold (0–100 percent) after {@link #minimumNumberOfCalls()}. */
+    public int slowCallRateThresholdPercentage() {
+        return slowCallRateThresholdPercentage;
+    }
+
+    /**
+     * @deprecated Use {@link #slowCallRateThresholdPercentage()}.
+     */
+    @Deprecated
     public int slowCallRateThresholdPercent() {
-        return slowCallRateThresholdPercent;
+        return slowCallRateThresholdPercentage;
     }
 
     /**
@@ -223,6 +326,76 @@ public final class CircuitBreakerConfig {
         return false;
     }
 
+    @Override
+    public boolean equals(Object object) {
+        if (this == object) {
+            return true;
+        }
+        if (!(object instanceof CircuitBreakerConfig other)) {
+            return false;
+        }
+        return eventPublishingEnabled == other.eventPublishingEnabled
+                && failureCountThreshold == other.failureCountThreshold
+                && minimumNumberOfCalls == other.minimumNumberOfCalls
+                && slidingWindowType == other.slidingWindowType
+                && slidingWindowSizeInCalls == other.slidingWindowSizeInCalls
+                && failureRateThresholdPercentage == other.failureRateThresholdPercentage
+                && halfOpenMaxCallsCount == other.halfOpenMaxCallsCount
+                && halfOpenSuccessThresholdCount == other.halfOpenSuccessThresholdCount
+                && slowCallCountThreshold == other.slowCallCountThreshold
+                && slowCallRateThresholdPercentage == other.slowCallRateThresholdPercentage
+                && Objects.equals(resourceKey, other.resourceKey)
+                && mode == other.mode
+                && Objects.equals(openStateDuration, other.openStateDuration)
+                && Objects.equals(slowCallThreshold, other.slowCallThreshold)
+                && Objects.equals(slidingWindowDuration, other.slidingWindowDuration)
+                && Objects.equals(permittedExceptions, other.permittedExceptions)
+                && Objects.equals(ignoredExceptions, other.ignoredExceptions);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(
+                resourceKey,
+                mode,
+                failureCountThreshold,
+                minimumNumberOfCalls,
+                slidingWindowType,
+                slidingWindowSizeInCalls,
+                slidingWindowDuration,
+                failureRateThresholdPercentage,
+                openStateDuration,
+                halfOpenMaxCallsCount,
+                halfOpenSuccessThresholdCount,
+                slowCallThreshold,
+                slowCallCountThreshold,
+                slowCallRateThresholdPercentage,
+                permittedExceptions,
+                ignoredExceptions,
+                eventPublishingEnabled);
+    }
+
+    @Override
+    public String toString() {
+        return "CircuitBreakerConfig{"
+                + "resourceKey=" + resourceKey
+                + ", mode=" + mode
+                + ", failureCountThreshold=" + failureCountThreshold
+                + ", minimumNumberOfCalls=" + minimumNumberOfCalls
+                + ", slidingWindowType=" + slidingWindowType
+                + ", slidingWindowSizeInCalls=" + slidingWindowSizeInCalls
+                + ", slidingWindowDurationInSecs=" + slidingWindowDurationInSecs()
+                + ", failureRateThresholdPercentage=" + failureRateThresholdPercentage
+                + ", openStateDurationInSecs=" + openStateDurationInSecs()
+                + ", halfOpenMaxCallsCount=" + halfOpenMaxCallsCount
+                + ", halfOpenSuccessThresholdCount=" + halfOpenSuccessThresholdCount
+                + ", slowCallThresholdInSecs=" + slowCallThresholdInSecs()
+                + ", slowCallCountThreshold=" + slowCallCountThreshold
+                + ", slowCallRateThresholdPercentage=" + slowCallRateThresholdPercentage
+                + ", eventPublishingEnabled=" + eventPublishingEnabled
+                + '}';
+    }
+
     private static Set<Class<? extends Throwable>> copyExceptionSet(Set<Class<? extends Throwable>> source) {
         return Collections.unmodifiableSet(new LinkedHashSet<>(source));
     }
@@ -231,15 +404,18 @@ public final class CircuitBreakerConfig {
     public static final class Builder {
         private ResourceKey resourceKey;
         private CircuitBreakerMode mode = CircuitBreakerMode.LIVE;
-        private int failureThresholdCount = DEFAULT_FAILURE_THRESHOLD_COUNT;
+        private int failureCountThreshold = DEFAULT_FAILURE_COUNT_THRESHOLD;
         private int minimumNumberOfCalls = DEFAULT_MINIMUM_NUMBER_OF_CALLS;
+        private SlidingWindowType slidingWindowType = DEFAULT_SLIDING_WINDOW_TYPE;
         private int slidingWindowSizeInCalls = DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS;
-        private int failureRateThresholdPercent = DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT;
+        private Duration slidingWindowDuration = DEFAULT_SLIDING_WINDOW_DURATION;
+        private int failureRateThresholdPercentage = DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE;
         private Duration openStateDuration = DEFAULT_OPEN_STATE_DURATION;
         private int halfOpenMaxCallsCount = DEFAULT_HALF_OPEN_MAX_CALLS_COUNT;
         private int halfOpenSuccessThresholdCount = DEFAULT_HALF_OPEN_SUCCESS_THRESHOLD_COUNT;
         private Duration slowCallThreshold = DEFAULT_SLOW_CALL_THRESHOLD;
-        private int slowCallRateThresholdPercent = DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT;
+        private int slowCallCountThreshold = DEFAULT_SLOW_CALL_COUNT_THRESHOLD;
+        private int slowCallRateThresholdPercentage = DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE;
         private Set<Class<? extends Throwable>> permittedExceptions = new LinkedHashSet<>();
         private Set<Class<? extends Throwable>> ignoredExceptions = new LinkedHashSet<>();
         private boolean eventPublishingEnabled = true;
@@ -250,15 +426,18 @@ public final class CircuitBreakerConfig {
         private Builder(CircuitBreakerConfig config) {
             this.resourceKey = config.resourceKey;
             this.mode = config.mode;
-            this.failureThresholdCount = config.failureThresholdCount;
+            this.failureCountThreshold = config.failureCountThreshold;
             this.minimumNumberOfCalls = config.minimumNumberOfCalls;
+            this.slidingWindowType = config.slidingWindowType;
             this.slidingWindowSizeInCalls = config.slidingWindowSizeInCalls;
-            this.failureRateThresholdPercent = config.failureRateThresholdPercent;
+            this.slidingWindowDuration = config.slidingWindowDuration;
+            this.failureRateThresholdPercentage = config.failureRateThresholdPercentage;
             this.openStateDuration = config.openStateDuration;
             this.halfOpenMaxCallsCount = config.halfOpenMaxCallsCount;
             this.halfOpenSuccessThresholdCount = config.halfOpenSuccessThresholdCount;
             this.slowCallThreshold = config.slowCallThreshold;
-            this.slowCallRateThresholdPercent = config.slowCallRateThresholdPercent;
+            this.slowCallCountThreshold = config.slowCallCountThreshold;
+            this.slowCallRateThresholdPercentage = config.slowCallRateThresholdPercentage;
             this.permittedExceptions = new LinkedHashSet<>(config.permittedExceptions);
             this.ignoredExceptions = new LinkedHashSet<>(config.ignoredExceptions);
             this.eventPublishingEnabled = config.eventPublishingEnabled;
@@ -281,11 +460,19 @@ public final class CircuitBreakerConfig {
 
         /**
          * Sets the absolute failure count that opens the circuit while {@code CLOSED}.
-         * Default: {@link #DEFAULT_FAILURE_THRESHOLD_COUNT}.
+         * Default: {@link #DEFAULT_FAILURE_COUNT_THRESHOLD}.
          */
-        public Builder failureThresholdCount(int failureThresholdCount) {
-            this.failureThresholdCount = failureThresholdCount;
+        public Builder failureCountThreshold(int failureCountThreshold) {
+            this.failureCountThreshold = failureCountThreshold;
             return this;
+        }
+
+        /**
+         * @deprecated Use {@link #failureCountThreshold(int)}.
+         */
+        @Deprecated
+        public Builder failureThresholdCount(int failureThresholdCount) {
+            return failureCountThreshold(failureThresholdCount);
         }
 
         /**
@@ -298,7 +485,16 @@ public final class CircuitBreakerConfig {
         }
 
         /**
-         * Sets the sliding window size for failure-rate and slow-call-rate calculations, in calls.
+         * Sets the sliding window strategy while {@code CLOSED}.
+         * Default: {@link #DEFAULT_SLIDING_WINDOW_TYPE}.
+         */
+        public Builder slidingWindowType(SlidingWindowType slidingWindowType) {
+            this.slidingWindowType = Objects.requireNonNull(slidingWindowType);
+            return this;
+        }
+
+        /**
+         * Sets the count-based sliding window size in calls.
          * Default: {@link #DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS}.
          */
         public Builder slidingWindowSizeInCalls(int slidingWindowSizeInCalls) {
@@ -306,13 +502,44 @@ public final class CircuitBreakerConfig {
             return this;
         }
 
+        /** Alias for {@link #slidingWindowSizeInCalls(int)}. */
+        public Builder slidingWindowSize(int slidingWindowSize) {
+            return slidingWindowSizeInCalls(slidingWindowSize);
+        }
+
+        /**
+         * Sets the time-based sliding window duration in seconds.
+         * Default: {@link #DEFAULT_SLIDING_WINDOW_DURATION_IN_SECS} seconds.
+         */
+        public Builder slidingWindowDurationInSecs(long slidingWindowDurationInSecs) {
+            this.slidingWindowDuration = Duration.ofSeconds(slidingWindowDurationInSecs);
+            return this;
+        }
+
+        /**
+         * Sets the time-based sliding window duration.
+         * Use {@link #slidingWindowDurationInSecs(long)} when configuring in whole seconds.
+         */
+        public Builder slidingWindowDuration(Duration slidingWindowDuration) {
+            this.slidingWindowDuration = slidingWindowDuration;
+            return this;
+        }
+
         /**
          * Sets the failure-rate threshold (0–100 percent) once {@link #minimumNumberOfCalls(int)} is reached.
-         * Default: {@link #DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT}.
+         * Default: {@link #DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE}.
          */
-        public Builder failureRateThresholdPercent(int failureRateThresholdPercent) {
-            this.failureRateThresholdPercent = failureRateThresholdPercent;
+        public Builder failureRateThresholdPercentage(int failureRateThresholdPercentage) {
+            this.failureRateThresholdPercentage = failureRateThresholdPercentage;
             return this;
+        }
+
+        /**
+         * @deprecated Use {@link #failureRateThresholdPercentage(int)}.
+         */
+        @Deprecated
+        public Builder failureRateThresholdPercent(int failureRateThresholdPercent) {
+            return failureRateThresholdPercentage(failureRateThresholdPercent);
         }
 
         /**
@@ -370,12 +597,29 @@ public final class CircuitBreakerConfig {
         }
 
         /**
-         * Sets the slow-call rate threshold (0–100 percent) once {@link #minimumNumberOfCalls(int)} is reached.
-         * Default: {@link #DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT}.
+         * Sets the slow-call count threshold once {@link #minimumNumberOfCalls(int)} is reached.
+         * Default {@link #DEFAULT_SLOW_CALL_COUNT_THRESHOLD} disables this rule.
          */
-        public Builder slowCallRateThresholdPercent(int slowCallRateThresholdPercent) {
-            this.slowCallRateThresholdPercent = slowCallRateThresholdPercent;
+        public Builder slowCallCountThreshold(int slowCallCountThreshold) {
+            this.slowCallCountThreshold = slowCallCountThreshold;
             return this;
+        }
+
+        /**
+         * Sets the slow-call rate threshold (0–100 percent) once {@link #minimumNumberOfCalls(int)} is reached.
+         * Default: {@link #DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE}.
+         */
+        public Builder slowCallRateThresholdPercentage(int slowCallRateThresholdPercentage) {
+            this.slowCallRateThresholdPercentage = slowCallRateThresholdPercentage;
+            return this;
+        }
+
+        /**
+         * @deprecated Use {@link #slowCallRateThresholdPercentage(int)}.
+         */
+        @Deprecated
+        public Builder slowCallRateThresholdPercent(int slowCallRateThresholdPercent) {
+            return slowCallRateThresholdPercentage(slowCallRateThresholdPercent);
         }
 
         /**
@@ -403,7 +647,53 @@ public final class CircuitBreakerConfig {
 
         /** Builds an immutable {@link CircuitBreakerConfig}. */
         public CircuitBreakerConfig build() {
+            validate();
             return new CircuitBreakerConfig(this);
+        }
+
+        private void validate() {
+            requireAtLeast(failureCountThreshold, 1, "failureCountThreshold");
+            requireAtLeast(minimumNumberOfCalls, 1, "minimumNumberOfCalls");
+            if (slidingWindowType == SlidingWindowType.COUNT_BASED) {
+                requireAtLeast(slidingWindowSizeInCalls, 1, "slidingWindowSizeInCalls");
+            } else {
+                requireNonNegativeDuration(slidingWindowDuration, "slidingWindowDurationInSecs");
+                if (slidingWindowDuration.isZero()) {
+                    throw new IllegalArgumentException("slidingWindowDurationInSecs must be > 0 for TIME_BASED windows");
+                }
+            }
+            requirePercent(failureRateThresholdPercentage, "failureRateThresholdPercentage");
+            requireAtLeast(halfOpenMaxCallsCount, 1, "halfOpenMaxCallsCount");
+            requireAtLeast(halfOpenSuccessThresholdCount, 1, "halfOpenSuccessThresholdCount");
+            requirePercent(slowCallRateThresholdPercentage, "slowCallRateThresholdPercentage");
+            if (slowCallCountThreshold != DEFAULT_SLOW_CALL_COUNT_THRESHOLD) {
+                requireAtLeast(slowCallCountThreshold, 1, "slowCallCountThreshold");
+            }
+            requireNonNegativeDuration(openStateDuration, "openStateDuration");
+            requireNonNegativeDuration(slowCallThreshold, "slowCallThreshold");
+            if (halfOpenSuccessThresholdCount > halfOpenMaxCallsCount) {
+                throw new IllegalArgumentException(
+                        "halfOpenSuccessThresholdCount must be <= halfOpenMaxCallsCount");
+            }
+        }
+
+        private static void requireAtLeast(int value, int minimum, String fieldName) {
+            if (value < minimum) {
+                throw new IllegalArgumentException(fieldName + " must be >= " + minimum);
+            }
+        }
+
+        private static void requirePercent(int value, String fieldName) {
+            if (value < 0 || value > 100) {
+                throw new IllegalArgumentException(fieldName + " must be between 0 and 100");
+            }
+        }
+
+        private static void requireNonNegativeDuration(Duration duration, String fieldName) {
+            Objects.requireNonNull(duration, fieldName);
+            if (duration.isNegative()) {
+                throw new IllegalArgumentException(fieldName + " must not be negative");
+            }
         }
     }
 }

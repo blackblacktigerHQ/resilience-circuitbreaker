@@ -10,6 +10,8 @@ import com.blackblacktiger.circuitbreaker.example.service.TemplateRequest;
 import com.blackblacktiger.circuitbreaker.example.service.TicketService;
 import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
 import com.blackblacktiger.circuitbreaker.resource.ResourceType;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -57,12 +59,12 @@ public class DemoController {
     }
 
     @PostMapping("/slack/messages")
-    public Map<String, String> sendSlack(@RequestBody MessageRequest request) {
+    public Map<String, String> sendSlack(@Valid @RequestBody MessageRequest request) {
         return Map.of("result", slackService.sendMessage(request.message()));
     }
 
     @PostMapping("/email/messages")
-    public Map<String, Object> sendEmail(@RequestBody MessageRequest request) {
+    public Map<String, Object> sendEmail(@Valid @RequestBody MessageRequest request) {
         return Map.of(
                 "result", dryRunEmailService.sendEmail(request.message()),
                 "mode", "DRY_RUN",
@@ -71,12 +73,12 @@ public class DemoController {
     }
 
     @PostMapping("/templates/execute")
-    public Map<String, String> executeTemplate(@RequestBody TemplateRequest request) {
+    public Map<String, String> executeTemplate(@Valid @RequestBody TemplateRequest request) {
         return Map.of("result", templateService.execute(request));
     }
 
     @PostMapping("/tickets")
-    public Map<String, String> createTicket(@RequestBody TicketRequest request) {
+    public Map<String, String> createTicket(@Valid @RequestBody TicketRequest request) {
         return Map.of("result", ticketService.createTicket(request.subject()));
     }
 
@@ -109,9 +111,9 @@ public class DemoController {
         }
     }
 
-    public record MessageRequest(String message) {
+    public record MessageRequest(@NotBlank String message) {
     }
 
-    public record TicketRequest(String subject) {
+    public record TicketRequest(@NotBlank String subject) {
     }
 }

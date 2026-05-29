@@ -7,7 +7,10 @@ import com.blackblacktiger.circuitbreaker.store.CircuitBreakerStateStore;
 import com.blackblacktiger.circuitbreaker.time.ClockProvider;
 
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * Default registry returning one circuit breaker instance per resource key.
@@ -32,10 +35,10 @@ public final class DefaultCircuitBreakerRegistry implements CircuitBreakerRegist
             CircuitBreakerStateStore stateStore,
             CircuitBreakerEventPublisher eventPublisher,
             ClockProvider clockProvider) {
-        this.configRepository = configRepository;
-        this.stateStore = stateStore;
-        this.eventPublisher = eventPublisher;
-        this.clockProvider = clockProvider;
+        this.configRepository = Objects.requireNonNull(configRepository, "configRepository");
+        this.stateStore = Objects.requireNonNull(stateStore, "stateStore");
+        this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher");
+        this.clockProvider = Objects.requireNonNull(clockProvider, "clockProvider");
     }
 
     @Override
@@ -44,5 +47,20 @@ public final class DefaultCircuitBreakerRegistry implements CircuitBreakerRegist
                 resourceKey.toCanonicalString(),
                 key -> new DefaultCircuitBreaker(
                         resourceKey, configRepository, stateStore, eventPublisher, clockProvider));
+    }
+
+    @Override
+    public Set<ResourceKey> knownResourceKeys() {
+        return circuitBreakers.values().stream()
+                .map(CircuitBreaker::resourceKey)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    @Override
+    public Map<ResourceKey, CircuitBreakerState> currentStates() {
+        return circuitBreakers.values().stream()
+                .collect(Collectors.toUnmodifiableMap(
+                        CircuitBreaker::resourceKey,
+                        CircuitBreaker::currentState));
     }
 }

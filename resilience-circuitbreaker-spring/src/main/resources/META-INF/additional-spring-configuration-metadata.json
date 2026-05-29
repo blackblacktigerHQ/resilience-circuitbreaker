@@ -1,0 +1,92 @@
+{
+  "properties": [
+    {
+      "name": "resilience.circuitbreaker.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether circuit breaker auto-configuration is active.",
+      "defaultValue": true
+    },
+    {
+      "name": "resilience.circuitbreaker.store-type",
+      "type": "com.blackblacktiger.circuitbreaker.spring.CircuitBreakerProperties$StoreType",
+      "description": "State store backend: in-memory or Redis.",
+      "defaultValue": "memory"
+    },
+    {
+      "name": "resilience.circuitbreaker.defaults.sliding-window-type",
+      "type": "com.blackblacktiger.circuitbreaker.window.SlidingWindowType",
+      "description": "Sliding window strategy while CLOSED: COUNT_BASED (last N calls) or TIME_BASED (calls within duration).",
+      "defaultValue": "COUNT_BASED"
+    },
+    {
+      "name": "resilience.circuitbreaker.defaults.sliding-window-size-in-calls",
+      "type": "java.lang.Integer",
+      "description": "Number of recent calls tracked when sliding-window-type is COUNT_BASED.",
+      "defaultValue": 100
+    },
+    {
+      "name": "resilience.circuitbreaker.defaults.sliding-window-duration-in-secs",
+      "type": "java.lang.Long",
+      "description": "Window length in seconds when sliding-window-type is TIME_BASED.",
+      "defaultValue": 60
+    },
+    {
+      "name": "resilience.circuitbreaker.defaults.failure-threshold-count",
+      "type": "java.lang.Integer",
+      "description": "Absolute failure count that opens the circuit while CLOSED (maps to failureCountThreshold).",
+      "defaultValue": 5
+    },
+    {
+      "name": "resilience.circuitbreaker.defaults.slow-call-count-threshold",
+      "type": "java.lang.Integer",
+      "description": "Slow-call count threshold after minimumNumberOfCalls (Integer.MAX_VALUE disables).",
+      "defaultValue": 2147483647
+    },
+    {
+      "name": "resilience.circuitbreaker.defaults.open-state-duration-in-secs",
+      "type": "java.lang.Long",
+      "description": "Seconds the circuit remains OPEN before HALF_OPEN.",
+      "defaultValue": 60
+    },
+    {
+      "name": "resilience.circuitbreaker.redis.host",
+      "type": "java.lang.String",
+      "description": "Redis host used when store-type is redis (ignored when url is set).",
+      "defaultValue": "localhost"
+    },
+    {
+      "name": "resilience.circuitbreaker.redis.port",
+      "type": "java.lang.Integer",
+      "description": "Redis port used when store-type is redis (ignored when url is set).",
+      "defaultValue": 6379
+    },
+    {
+      "name": "resilience.circuitbreaker.redis.password",
+      "type": "java.lang.String",
+      "description": "Redis password (optional)."
+    },
+    {
+      "name": "resilience.circuitbreaker.redis.database",
+      "type": "java.lang.Integer",
+      "description": "Redis database index.",
+      "defaultValue": 0
+    },
+    {
+      "name": "resilience.circuitbreaker.redis.url",
+      "type": "java.lang.String",
+      "description": "Optional full Redis URI override; when set, host/port/password are ignored."
+    },
+    {
+      "name": "resilience.circuitbreaker.health.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether the circuitBreaker health indicator is registered.",
+      "defaultValue": true
+    },
+    {
+      "name": "resilience.circuitbreaker.metrics.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether Micrometer metrics are recorded for circuit breaker events.",
+      "defaultValue": true
+    }
+  ]
+}

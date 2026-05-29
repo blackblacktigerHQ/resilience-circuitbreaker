@@ -8,7 +8,9 @@ import com.blackblacktiger.circuitbreaker.event.CircuitBreakerEventType;
 import com.blackblacktiger.circuitbreaker.exception.CircuitBreakerOpenException;
 import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
 import com.blackblacktiger.circuitbreaker.store.CircuitBreakerStateSnapshot;
+import com.blackblacktiger.circuitbreaker.store.HalfOpenTrialResult;
 import com.blackblacktiger.circuitbreaker.store.CircuitBreakerStateStore;
+import com.blackblacktiger.circuitbreaker.store.StateStoreSupport;
 import com.blackblacktiger.circuitbreaker.time.ClockProvider;
 
 import java.time.Duration;
@@ -92,7 +94,8 @@ final class DefaultCircuitBreaker implements CircuitBreaker {
         }
 
         if (snapshot.state() == CircuitBreakerState.HALF_OPEN) {
-            if (!canAcquireHalfOpenTrial(snapshot, config)) {
+            HalfOpenTrialResult trial = stateStore.tryAcquireHalfOpenTrial(resourceKey, config);
+            if (!trial.granted()) {
                 if (mode == CircuitBreakerMode.DRY_RUN) {
                     publishEvent(CircuitBreakerEventType.DRY_RUN_WOULD_BLOCK, snapshot, config, mode,
                             REASON_HALF_OPEN_LIMIT, null, null);
@@ -106,7 +109,7 @@ final class DefaultCircuitBreaker implements CircuitBreaker {
                         REASON_HALF_OPEN_LIMIT, null, null);
                 return CircuitBreakerDecision.blocked(snapshot.state(), mode, REASON_HALF_OPEN_LIMIT, resourceKey);
             }
-            CircuitBreakerStateSnapshot afterTrial = stateStore.acquireHalfOpenTrial(resourceKey, config);
+            CircuitBreakerStateSnapshot afterTrial = trial.snapshot();
             publishEvent(CircuitBreakerEventType.HALF_OPEN_TRIAL_ALLOWED, afterTrial, config, mode,
                     REASON_HALF_OPEN_TRIAL_GRANTED, null, null);
             publishEvent(CircuitBreakerEventType.CALL_ALLOWED, afterTrial, config, mode, REASON_CALL_ALLOWED, null, null);
@@ -148,17 +151,13 @@ final class DefaultCircuitBreaker implements CircuitBreaker {
         return refreshSnapshot().state();
     }
 
-    private static boolean canAcquireHalfOpenTrial(CircuitBreakerStateSnapshot snapshot, CircuitBreakerConfig config) {
-        return snapshot.state() == CircuitBreakerState.HALF_OPEN
-                && snapshot.halfOpenAttemptCount() < config.halfOpenMaxCallsCount();
-    }
-
     private CircuitBreakerConfig config() {
         return configRepository.getConfig(resourceKey);
     }
 
     private CircuitBreakerStateSnapshot refreshSnapshot() {
-        return stateStore.get(resourceKey);
+        CircuitBreakerStateSnapshot snapshot = stateStore.get(resourceKey);
+        return StateStoreSupport.refreshForRead(snapshot, config(), clockProvider);
     }
 
     private void publishOutcomeEvents(
@@ -253,14 +252,17 @@ final class DefaultCircuitBreaker implements CircuitBreaker {
             return Map.of();
         }
         Map<String, String> metadata = new LinkedHashMap<>();
-        metadata.put("config.failureThresholdCount", Integer.toString(config.failureThresholdCount()));
+        metadata.put("config.failureCountThreshold", Integer.toString(config.failureCountThreshold()));
         metadata.put("config.minimumNumberOfCalls", Integer.toString(config.minimumNumberOfCalls()));
+        metadata.put("config.slidingWindowType", config.slidingWindowType().name());
         metadata.put("config.slidingWindowSizeInCalls", Integer.toString(config.slidingWindowSizeInCalls()));
-        metadata.put("config.failureRateThresholdPercent",
-                Integer.toString(config.failureRateThresholdPercent()));
+        metadata.put("config.slidingWindowDurationInSecs", Long.toString(config.slidingWindowDurationInSecs()));
+        metadata.put("config.failureRateThresholdPercentage",
+                Integer.toString(config.failureRateThresholdPercentage()));
         metadata.put("config.slowCallThresholdInSecs", Long.toString(config.slowCallThresholdInSecs()));
-        metadata.put("config.slowCallRateThresholdPercent",
-                Integer.toString(config.slowCallRateThresholdPercent()));
+        metadata.put("config.slowCallCountThreshold", Integer.toString(config.slowCallCountThreshold()));
+        metadata.put("config.slowCallRateThresholdPercentage",
+                Integer.toString(config.slowCallRateThresholdPercentage()));
         metadata.put("config.openStateDurationInSecs", Long.toString(config.openStateDurationInSecs()));
         metadata.put("config.halfOpenMaxCallsCount", Integer.toString(config.halfOpenMaxCallsCount()));
         metadata.put("config.halfOpenSuccessThresholdCount",

@@ -14,6 +14,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.core.annotation.AnnotationUtils;
 
 import java.lang.reflect.Method;
@@ -120,9 +121,21 @@ public class CircuitProtectedAspect {
         Class<?>[] fallbackParameterTypes = Arrays.copyOf(parameterTypes, parameterTypes.length + 1);
         fallbackParameterTypes[fallbackParameterTypes.length - 1] = Throwable.class;
 
-        Method fallback = target.getClass().getMethod(fallbackMethodName, fallbackParameterTypes);
+        Method fallback = resolveFallbackMethod(target, fallbackMethodName, fallbackParameterTypes);
         Object[] fallbackArgs = Arrays.copyOf(joinPoint.getArgs(), joinPoint.getArgs().length + 1);
         fallbackArgs[fallbackArgs.length - 1] = cause;
         return fallback.invoke(target, fallbackArgs);
+    }
+
+    private static Method resolveFallbackMethod(
+            Object target,
+            String fallbackMethodName,
+            Class<?>[] fallbackParameterTypes) throws NoSuchMethodException {
+        Class<?> targetClass = AopUtils.getTargetClass(target);
+        try {
+            return targetClass.getMethod(fallbackMethodName, fallbackParameterTypes);
+        } catch (NoSuchMethodException ignored) {
+            return targetClass.getDeclaredMethod(fallbackMethodName, fallbackParameterTypes);
+        }
     }
 }

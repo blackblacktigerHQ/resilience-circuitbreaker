@@ -8,6 +8,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * In-memory configuration repository with global defaults and overrides.
+ *
+ * <p>Resolution order for {@link #getConfig(ResourceKey)}:
+ * exact resource key override → {@link ResourceType} override → global default.
  */
 public final class InMemoryCircuitBreakerConfigRepository implements CircuitBreakerConfigRepository {
 
@@ -23,11 +26,17 @@ public final class InMemoryCircuitBreakerConfigRepository implements CircuitBrea
         return new InMemoryCircuitBreakerConfigRepository(CircuitBreakerConfig.globalDefaults());
     }
 
+    /**
+     * Registers a config template for one exact {@link ResourceKey} (highest precedence).
+     */
     public InMemoryCircuitBreakerConfigRepository registerOverride(ResourceKey resourceKey, CircuitBreakerConfig config) {
         resourceOverrides.put(resourceKey.toCanonicalString(), config.toBuilder().resourceKey(resourceKey).build());
         return this;
     }
 
+    /**
+     * Registers a config template for all resources of the given type (medium precedence).
+     */
     public InMemoryCircuitBreakerConfigRepository registerTypeOverride(ResourceType resourceType, CircuitBreakerConfig config) {
         resourceTypeOverrides.put(resourceType, config);
         return this;

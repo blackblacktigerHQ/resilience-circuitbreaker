@@ -6,41 +6,54 @@ import java.time.Duration;
 
 /**
  * Resource-level circuit breaker API.
+ *
+ * <p>Each instance protects one {@link ResourceKey}. Use {@link #execute(CheckedSupplier)} for the
+ * common acquire → call → record flow, or the lower-level permission and record methods for custom
+ * integration.
+ *
+ * <p>While {@link CircuitBreakerState#OPEN} in {@link CircuitBreakerMode#LIVE}, calls are rejected.
+ * In {@link CircuitBreakerMode#DRY_RUN}, calls proceed but {@link CircuitBreakerDecision#isDryRunWouldBlock()}
+ * indicates they would have been blocked.
  */
 public interface CircuitBreaker {
 
     /**
-     * Executes a supplier through the circuit breaker.
+     * Acquires permission, runs the supplier, and records success or failure from its outcome.
+     *
+     * @throws com.blackblacktiger.circuitbreaker.exception.CircuitBreakerOpenException in LIVE mode when the circuit rejects the call
      */
     <T> T execute(CheckedSupplier<T> supplier);
 
     /**
-     * Executes a runnable through the circuit breaker.
+     * Acquires permission, runs the runnable, and records success or failure from its outcome.
+     *
+     * @throws com.blackblacktiger.circuitbreaker.exception.CircuitBreakerOpenException in LIVE mode when the circuit rejects the call
      */
     void executeVoid(CheckedRunnable runnable);
 
     /**
-     * Attempts to acquire permission to execute a protected call.
+     * Checks whether a call may proceed and reserves a {@link CircuitBreakerState#HALF_OPEN} trial
+     * slot when applicable.
      */
     CircuitBreakerDecision tryAcquirePermission();
 
     /**
-     * Records a successful call outcome.
+     * Records a successful completed call.
+     *
+     * @param duration elapsed time of the call; compared to {@code slowCallThreshold} to count slow calls
      */
     void recordSuccess(Duration duration);
 
     /**
-     * Records a failed call outcome.
+     * Records a failed completed call when the throwable counts as a failure per configuration.
+     *
+     * @param duration elapsed time of the call; compared to {@code slowCallThreshold} to count slow calls
      */
     void recordFailure(Throwable throwable, Duration duration);
 
-    /**
-     * Returns the resource key this circuit breaker protects.
-     */
+    /** Returns the resource key this circuit breaker protects. */
     ResourceKey resourceKey();
 
-    /**
-     * Returns the current circuit state snapshot.
-     */
+    /** Returns the current lifecycle state (does not refresh timed transitions). */
     CircuitBreakerState currentState();
 }
