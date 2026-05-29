@@ -14,14 +14,15 @@ Configuration is supplied through `CircuitBreakerConfig` and resolved at runtime
 | Setting | Default constant | Default value |
 |---------|------------------|---------------|
 | `mode` | — | `LIVE` |
-| `failureThresholdCount` | `DEFAULT_FAILURE_THRESHOLD_COUNT` | `5` |
+| `failureCountThreshold` | `DEFAULT_FAILURE_COUNT_THRESHOLD` | `5` |
 | `minimumNumberOfCalls` | `DEFAULT_MINIMUM_NUMBER_OF_CALLS` | `10` |
 | `slidingWindowType` | `DEFAULT_SLIDING_WINDOW_TYPE` | `COUNT_BASED` |
 | `slidingWindowSizeInCalls` | `DEFAULT_SLIDING_WINDOW_SIZE_IN_CALLS` | `100` |
 | `slidingWindowDurationInSecs` | `DEFAULT_SLIDING_WINDOW_DURATION_IN_SECS` | `60` |
-| `failureRateThresholdPercent` | `DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT` | `50` |
+| `failureRateThresholdPercentage` | `DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE` | `50` |
 | `slowCallThresholdInSecs` | `DEFAULT_SLOW_CALL_THRESHOLD_IN_SECS` | `2` |
-| `slowCallRateThresholdPercent` | `DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT` | `50` |
+| `slowCallCountThreshold` | `DEFAULT_SLOW_CALL_COUNT_THRESHOLD` | disabled (`Integer.MAX_VALUE`) |
+| `slowCallRateThresholdPercentage` | `DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE` | `50` |
 | `openStateDurationInSecs` | `DEFAULT_OPEN_STATE_DURATION_IN_SECS` | `60` |
 | `halfOpenMaxCallsCount` | `DEFAULT_HALF_OPEN_MAX_CALLS_COUNT` | `3` |
 | `halfOpenSuccessThresholdCount` | `DEFAULT_HALF_OPEN_SUCCESS_THRESHOLD_COUNT` | `2` |
@@ -30,7 +31,7 @@ Configuration is supplied through `CircuitBreakerConfig` and resolved at runtime
 | `eventPublishingEnabled` | — | `true` |
 
 Constants for all defaults are defined on `CircuitBreakerConfig` (for example
-`CircuitBreakerConfig.DEFAULT_FAILURE_THRESHOLD_COUNT`,
+`CircuitBreakerConfig.DEFAULT_FAILURE_COUNT_THRESHOLD`,
 `CircuitBreakerConfig.DEFAULT_OPEN_STATE_DURATION_IN_SECS`).
 
 ### Sliding window (CLOSED state only)
@@ -53,8 +54,8 @@ CircuitBreakerConfig.builder()
     .slidingWindowType(SlidingWindowType.COUNT_BASED)
     .slidingWindowSizeInCalls(20)
     .minimumNumberOfCalls(10)
-    .failureRateThresholdPercent(50)
-    .slowCallRateThresholdPercent(50)
+    .failureRateThresholdPercentage(50)
+    .slowCallRateThresholdPercentage(50)
     .slowCallThresholdInSecs(2)
     .build();
 ```
@@ -66,8 +67,8 @@ CircuitBreakerConfig.builder()
     .slidingWindowType(SlidingWindowType.TIME_BASED)
     .slidingWindowDurationInSecs(60)
     .minimumNumberOfCalls(10)
-    .failureRateThresholdPercent(50)
-    .slowCallRateThresholdPercent(50)
+    .failureRateThresholdPercentage(50)
+    .slowCallRateThresholdPercentage(50)
     .slowCallThresholdInSecs(2)
     .build();
 ```
@@ -88,15 +89,21 @@ resilience:
 
 While the circuit is **CLOSED**, it moves to **OPEN** when **any** of the following is true:
 
-1. `failureCount >= failureThresholdCount`
+1. `failureCount >= failureCountThreshold` (absolute; ignores `minimumNumberOfCalls`)
 2. `totalCallCount >= minimumNumberOfCalls` **and**
-   `failureRate >= failureRateThresholdPercent`
+   `failureRatePercentage >= failureRateThresholdPercentage`
 3. `totalCallCount >= minimumNumberOfCalls` **and**
-   `slowCallRate >= slowCallRateThresholdPercent`
+   `slowCallCount >= slowCallCountThreshold` (when enabled; default disabled)
+4. `totalCallCount >= minimumNumberOfCalls` **and**
+   `slowCallRatePercentage >= slowCallRateThresholdPercentage`
 
 Failure rate and slow-call rate are computed from the sliding window described above.
-Rate-based transitions require at least `minimumNumberOfCalls` in the window.
-`failureThresholdCount` still opens the circuit immediately (absolute threshold).
+Rate-based and slow-call-count transitions require at least `minimumNumberOfCalls` in the window.
+`failureCountThreshold` opens the circuit immediately (absolute safety threshold).
+
+State transitions are evaluated by an internal `CircuitBreakerTransitionPolicy` (default
+implementation preserves the rules above). Sliding windows supply metrics only; they do not
+decide transitions.
 
 While **HALF_OPEN**, a single failed trial call immediately reopens the circuit.
 Trial success/failure uses `halfOpenAttemptCount` and `halfOpenSuccessCount`, not the sliding window.

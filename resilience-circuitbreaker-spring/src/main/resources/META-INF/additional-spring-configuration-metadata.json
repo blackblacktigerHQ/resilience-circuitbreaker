@@ -33,8 +33,14 @@
     {
       "name": "resilience.circuitbreaker.defaults.failure-threshold-count",
       "type": "java.lang.Integer",
-      "description": "Absolute failure count that opens the circuit while CLOSED.",
+      "description": "Absolute failure count that opens the circuit while CLOSED (maps to failureCountThreshold).",
       "defaultValue": 5
+    },
+    {
+      "name": "resilience.circuitbreaker.defaults.slow-call-count-threshold",
+      "type": "java.lang.Integer",
+      "description": "Slow-call count threshold after minimumNumberOfCalls (Integer.MAX_VALUE disables).",
+      "defaultValue": 2147483647
     },
     {
       "name": "resilience.circuitbreaker.defaults.open-state-duration-in-secs",

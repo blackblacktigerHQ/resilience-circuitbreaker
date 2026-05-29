@@ -1,6 +1,8 @@
 package com.blackblacktiger.circuitbreaker.store;
 
 import com.blackblacktiger.circuitbreaker.config.CircuitBreakerConfig;
+import com.blackblacktiger.circuitbreaker.policy.CircuitBreakerTransitionPolicy;
+import com.blackblacktiger.circuitbreaker.policy.TransitionPolicies;
 import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
 import com.blackblacktiger.circuitbreaker.time.ClockProvider;
 
@@ -12,7 +14,15 @@ import java.time.Instant;
  */
 public final class StateStoreSupport {
 
+    private static volatile CircuitBreakerStateCoordinator coordinator =
+            new CircuitBreakerStateCoordinator(TransitionPolicies.defaultPolicy());
+
     private StateStoreSupport() {
+    }
+
+    static void useTransitionPolicy(CircuitBreakerTransitionPolicy policy) {
+        coordinator = new CircuitBreakerStateCoordinator(
+                policy == null ? TransitionPolicies.defaultPolicy() : policy);
     }
 
     public static CircuitBreakerStateSnapshot loadSnapshot(
@@ -23,7 +33,7 @@ public final class StateStoreSupport {
         if (current == null) {
             current = CircuitBreakerStateSnapshot.initial(resourceKey, now);
         }
-        return CircuitBreakerStateMachine.maybeTransitionFromOpen(current, now);
+        return coordinator.maybeTransitionFromOpen(current, now);
     }
 
     /**
@@ -33,9 +43,7 @@ public final class StateStoreSupport {
             CircuitBreakerStateSnapshot snapshot,
             CircuitBreakerConfig config,
             ClockProvider clockProvider) {
-        Instant now = clockProvider.now();
-        snapshot = CircuitBreakerStateMachine.refreshClosedWindow(snapshot, config, now);
-        return CircuitBreakerStateMachine.maybeTransitionFromOpen(snapshot, now);
+        return coordinator.refresh(snapshot, config, clockProvider.now());
     }
 
     public static CircuitBreakerStateSnapshot applySuccessUpdate(
@@ -43,7 +51,7 @@ public final class StateStoreSupport {
             CircuitBreakerConfig config,
             Duration duration,
             ClockProvider clockProvider) {
-        return CircuitBreakerStateMachine.updateAfterSuccess(snapshot, config, duration, clockProvider.now());
+        return coordinator.updateAfterSuccess(snapshot, config, duration, clockProvider.now());
     }
 
     public static CircuitBreakerStateSnapshot applyFailureUpdate(
@@ -51,19 +59,19 @@ public final class StateStoreSupport {
             CircuitBreakerConfig config,
             Duration duration,
             ClockProvider clockProvider) {
-        return CircuitBreakerStateMachine.updateAfterFailure(snapshot, config, duration, clockProvider.now());
+        return coordinator.updateAfterFailure(snapshot, config, duration, clockProvider.now());
     }
 
     public static HalfOpenTrialResult tryAcquireHalfOpenTrial(
             CircuitBreakerStateSnapshot snapshot,
             CircuitBreakerConfig config) {
-        return CircuitBreakerStateMachine.tryAcquireHalfOpenTrial(snapshot, config);
+        return coordinator.tryAcquireHalfOpenTrial(snapshot, config);
     }
 
     public static CircuitBreakerStateSnapshot applyHalfOpenTrial(
             CircuitBreakerStateSnapshot snapshot,
             CircuitBreakerConfig config) {
-        return CircuitBreakerStateMachine.acquireHalfOpenTrial(snapshot, config);
+        return coordinator.acquireHalfOpenTrial(snapshot, config);
     }
 
     public static boolean countsAsFailure(Throwable throwable, CircuitBreakerConfig config) {

@@ -42,8 +42,8 @@ When proposing changes, align with these:
 
 1. **Resource identity is structured** — use `ResourceKey` / `ResourceType`, not ad-hoc strings.
 2. **Core stays framework-agnostic** — no Spring or Redis in `resilience-circuitbreaker-core`.
-3. **State machine is centralized** — transition logic lives in one place (`CircuitBreakerStateMachine`); stores are persistence only.
-4. **Config names carry units** — e.g. `failureThresholdCount`, `openStateDurationInSecs`, `failureRateThresholdPercent`.
+3. **State machine is centralized** — transition policy and coordination live in `CircuitBreakerStateCoordinator` + `CircuitBreakerTransitionPolicy`; stores are persistence only.
+4. **Config names carry units** — e.g. `failureCountThreshold`, `openStateDurationInSecs`, `failureRateThresholdPercentage`.
 5. **Events must not break callers** — publishing failures are swallowed; protected calls always proceed or fail on their own merits.
 6. **Minimal public surface** — prefer package-private internals; expose only what integrators need.
 

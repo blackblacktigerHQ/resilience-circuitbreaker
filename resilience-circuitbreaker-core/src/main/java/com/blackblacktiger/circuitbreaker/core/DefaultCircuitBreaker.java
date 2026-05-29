@@ -252,16 +252,17 @@ final class DefaultCircuitBreaker implements CircuitBreaker {
             return Map.of();
         }
         Map<String, String> metadata = new LinkedHashMap<>();
-        metadata.put("config.failureThresholdCount", Integer.toString(config.failureThresholdCount()));
+        metadata.put("config.failureCountThreshold", Integer.toString(config.failureCountThreshold()));
         metadata.put("config.minimumNumberOfCalls", Integer.toString(config.minimumNumberOfCalls()));
         metadata.put("config.slidingWindowType", config.slidingWindowType().name());
         metadata.put("config.slidingWindowSizeInCalls", Integer.toString(config.slidingWindowSizeInCalls()));
         metadata.put("config.slidingWindowDurationInSecs", Long.toString(config.slidingWindowDurationInSecs()));
-        metadata.put("config.failureRateThresholdPercent",
-                Integer.toString(config.failureRateThresholdPercent()));
+        metadata.put("config.failureRateThresholdPercentage",
+                Integer.toString(config.failureRateThresholdPercentage()));
         metadata.put("config.slowCallThresholdInSecs", Long.toString(config.slowCallThresholdInSecs()));
-        metadata.put("config.slowCallRateThresholdPercent",
-                Integer.toString(config.slowCallRateThresholdPercent()));
+        metadata.put("config.slowCallCountThreshold", Integer.toString(config.slowCallCountThreshold()));
+        metadata.put("config.slowCallRateThresholdPercentage",
+                Integer.toString(config.slowCallRateThresholdPercentage()));
         metadata.put("config.openStateDurationInSecs", Long.toString(config.openStateDurationInSecs()));
         metadata.put("config.halfOpenMaxCallsCount", Integer.toString(config.halfOpenMaxCallsCount()));
         metadata.put("config.halfOpenSuccessThresholdCount",
