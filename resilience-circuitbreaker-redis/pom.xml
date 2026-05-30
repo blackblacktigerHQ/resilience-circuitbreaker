@@ -24,6 +24,13 @@
             <artifactId>resilience-circuitbreaker-core</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.blackblacktiger</groupId>
+            <artifactId>resilience-circuitbreaker-core</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>io.lettuce</groupId>
             <artifactId>lettuce-core</artifactId>
         </dependency>
@@ -52,15 +59,59 @@
             <artifactId>assertj-core</artifactId>
             <scope>test</scope>
         </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers</artifactId>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <skipITs>${redis.failsafe.skipITs}</skipITs>
+                    <environmentVariables>
+                        <REDIS_IT_HOST>127.0.0.1</REDIS_IT_HOST>
+                        <REDIS_IT_PORT>${redis.it.port}</REDIS_IT_PORT>
+                    </environmentVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>redis-it-start</id>
+                        <phase>pre-integration-test</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${redis.failsafe.skipITs}</skip>
+                            <executable>${maven.multiModuleProjectDirectory}/scripts/redis-it.sh</executable>
+                            <arguments>
+                                <argument>start</argument>
+                            </arguments>
+                            <environmentVariables>
+                                <REDIS_IT_PORT>${redis.it.port}</REDIS_IT_PORT>
+                            </environmentVariables>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>redis-it-stop</id>
+                        <phase>post-integration-test</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${redis.failsafe.skipITs}</skip>
+                            <executable>${maven.multiModuleProjectDirectory}/scripts/redis-it.sh</executable>
+                            <arguments>
+                                <argument>stop</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

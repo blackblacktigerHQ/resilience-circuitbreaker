@@ -42,6 +42,22 @@ For Redis-backed distributed state, also add:
 
 While developing from source, use `0.1.0-SNAPSHOT` after `mvn install`. See [RELEASING.md](RELEASING.md) for the Maven Central publish process.
 
+## Testing
+
+```bash
+mvn test    # unit + contract tests (default; no Docker)
+```
+
+Integration tests are opt-in via Maven profiles:
+
+```bash
+mvn verify -Predis -pl resilience-circuitbreaker-redis -am    # Redis ITs (requires Docker)
+mvn verify -Pspring -pl resilience-circuitbreaker-spring -am  # Spring ITs
+mvn verify -Pall-tests                                        # everything
+```
+
+See [CONTRIBUTING.md — Testing](CONTRIBUTING.md#testing) for tags, profiles, and what each suite covers.
+
 ## Configuration
 
 Configuration is supplied through `CircuitBreakerConfig` and resolved at runtime by a

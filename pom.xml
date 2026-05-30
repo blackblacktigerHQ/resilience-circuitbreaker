@@ -42,6 +42,7 @@
         <module>resilience-circuitbreaker-spring</module>
         <module>resilience-circuitbreaker-spring-boot-starter</module>
         <module>examples/spring-boot-example</module>
+        <module>coverage</module>
     </modules>
 
     <properties>
@@ -53,14 +54,23 @@
         <junit.version>5.11.4</junit.version>
         <mockito.version>5.15.2</mockito.version>
         <assertj.version>3.27.3</assertj.version>
-        <testcontainers.version>1.20.4</testcontainers.version>
+        <redis.it.port>6380</redis.it.port>
         <lettuce.version>6.4.2.RELEASE</lettuce.version>
         <spring-boot.version>3.4.1</spring-boot.version>
         <slf4j.version>2.0.16</slf4j.version>
         <jackson.version>2.18.2</jackson.version>
+        <jacoco.version>0.8.12</jacoco.version>
 
         <maven.deploy.skip>true</maven.deploy.skip>
         <central-publishing.version>0.10.0</central-publishing.version>
+
+        <surefire.groups>unit,contract</surefire.groups>
+        <surefire.excludedGroups>integration,redis,spring,slow</surefire.excludedGroups>
+        <failsafe.groups>integration</failsafe.groups>
+        <failsafe.excludedGroups>redis,slow</failsafe.excludedGroups>
+        <failsafe.skipITs>true</failsafe.skipITs>
+        <redis.failsafe.skipITs>true</redis.failsafe.skipITs>
+        <spring.failsafe.skipITs>true</spring.failsafe.skipITs>
     </properties>
 
     <dependencyManagement>
@@ -109,13 +119,6 @@
                 <version>${assertj.version}</version>
             </dependency>
             <dependency>
-                <groupId>org.testcontainers</groupId>
-                <artifactId>testcontainers-bom</artifactId>
-                <version>${testcontainers.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-            <dependency>
                 <groupId>io.lettuce</groupId>
                 <artifactId>lettuce-core</artifactId>
                 <version>${lettuce.version}</version>
@@ -154,8 +157,57 @@
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>3.4.2</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.5.2</version>
+                    <configuration>
+                        <includes>
+                            <include>**/*Test.java</include>
+                            <include>**/*ContractTest.java</include>
+                        </includes>
+                        <excludes>
+                            <exclude>**/*IT.java</exclude>
+                            <exclude>**/*SpringIT.java</exclude>
+                            <exclude>**/*RedisIT.java</exclude>
+                        </excludes>
+                        <groups>${surefire.groups}</groups>
+                        <excludedGroups>${surefire.excludedGroups}</excludedGroups>
+                        <argLine>@{argLine}</argLine>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <version>3.5.2</version>
+                    <configuration>
+                        <includes>
+                            <include>**/*IT.java</include>
+                            <include>**/*SpringIT.java</include>
+                            <include>**/*RedisIT.java</include>
+                        </includes>
+                        <groups>${failsafe.groups}</groups>
+                        <excludedGroups>${failsafe.excludedGroups}</excludedGroups>
+                        <skipITs>${failsafe.skipITs}</skipITs>
+                        <failIfNoTests>false</failIfNoTests>
+                        <argLine>@{argLine}</argLine>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <goals>
+                                <goal>integration-test</goal>
+                                <goal>verify</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+                <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <version>${jacoco.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -224,6 +276,38 @@
                 <artifactId>maven-surefire-plugin</artifactId>
             </plugin>
             <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>prepare-agent-integration</id>
+                        <goals>
+                            <goal>prepare-agent-integration</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report-integration</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report-integration</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.sonatype.central</groupId>
                 <artifactId>central-publishing-maven-plugin</artifactId>
             </plugin>
@@ -231,6 +315,55 @@
     </build>
 
     <profiles>
+        <profile>
+            <id>unit</id>
+            <properties>
+                <surefire.groups>unit</surefire.groups>
+                <surefire.excludedGroups></surefire.excludedGroups>
+            </properties>
+        </profile>
+        <profile>
+            <id>contract</id>
+            <properties>
+                <surefire.groups>contract</surefire.groups>
+                <surefire.excludedGroups></surefire.excludedGroups>
+            </properties>
+        </profile>
+        <profile>
+            <id>integration</id>
+            <properties>
+                <failsafe.skipITs>false</failsafe.skipITs>
+                <failsafe.groups>integration</failsafe.groups>
+                <failsafe.excludedGroups>redis,slow</failsafe.excludedGroups>
+            </properties>
+        </profile>
+        <profile>
+            <id>redis</id>
+            <properties>
+                <redis.failsafe.skipITs>false</redis.failsafe.skipITs>
+                <failsafe.groups>redis</failsafe.groups>
+                <failsafe.excludedGroups></failsafe.excludedGroups>
+            </properties>
+        </profile>
+        <profile>
+            <id>spring</id>
+            <properties>
+                <spring.failsafe.skipITs>false</spring.failsafe.skipITs>
+                <failsafe.groups>spring</failsafe.groups>
+                <failsafe.excludedGroups></failsafe.excludedGroups>
+            </properties>
+        </profile>
+        <profile>
+            <id>all-tests</id>
+            <properties>
+                <surefire.groups>unit,contract</surefire.groups>
+                <surefire.excludedGroups></surefire.excludedGroups>
+                <redis.failsafe.skipITs>false</redis.failsafe.skipITs>
+                <spring.failsafe.skipITs>false</spring.failsafe.skipITs>
+                <failsafe.groups>integration,redis,spring,slow</failsafe.groups>
+                <failsafe.excludedGroups></failsafe.excludedGroups>
+            </properties>
+        </profile>
         <profile>
             <id>release</id>
             <build>

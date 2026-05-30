@@ -74,12 +74,16 @@ Add new integrations as **separate modules**, not dependencies in core.
 
 - JDK **21**
 - Maven **3.9+**
+- **Docker** (only for Redis integration tests; see [Testing](#testing))
 
 ### Build
 
 ```bash
-mvn clean verify
+mvn test          # unit + contract — default, no external services
+mvn clean verify  # same as CI today (unit + contract)
 ```
+
+See [Testing](#testing) for integration-test profiles.
 
 Run the example:
 
@@ -91,7 +95,7 @@ mvn -pl examples/spring-boot-example spring-boot:run
 
 1. **Open an issue first** for non-trivial work (new module, API change, semantic change).
 2. Keep PRs **focused** — one concern per PR.
-3. Add **tests** for behavior you add or fix (core module tests are a priority for the project).
+3. Add **tests** for behavior you add or fix — see [Testing](#testing).
 4. Update **README** (and JavaDoc on public API) when behavior or config changes.
 5. Follow existing naming and module boundaries.
 
@@ -115,9 +119,97 @@ Follow the Spring module pattern: thin adapter, no duplicated state logic.
 
 DRY_RUN calibration walkthroughs, Redis setup, production tuning guides.
 
-### Tests
+---
 
-The project needs a solid test foundation — contributions here are especially valuable.
+## Testing
+
+Tests focus on **behavior and contracts**, not coverage padding. External services are used only where the module's value depends on real integration (Redis shared state, Spring wiring).
+
+### Layout
+
+| Runner | Maven goal | What runs |
+|--------|------------|-----------|
+| **Surefire** | `mvn test` | `*Test.java` tagged `unit` or `contract` |
+| **Failsafe** | `mvn verify` + profile | `*IT.java`, `*SpringIT.java`, `*RedisIT.java` |
+
+By default, `mvn test` and `mvn verify` run **unit + contract only**. Integration tests are opt-in via Maven profiles so contributors without Docker can build normally.
+
+### JUnit tags
+
+| Tag | Purpose |
+|-----|---------|
+| `unit` | Core behavior (state machine, sliding windows, registry, events) |
+| `contract` | Config validation and API contracts |
+| `integration` | Cross-component tests (marker on IT classes) |
+| `redis` | Tests that need a live Redis |
+| `spring` | Spring auto-configuration and SpEL resolver |
+| `slow` | Reserved for long-running tests (none yet) |
+
+### Commands
+
+```bash
+# Default — no Docker, no Spring context
+mvn test
+
+# Redis integration (Docker required)
+mvn verify -Predis -pl resilience-circuitbreaker-redis -am
+
+# Spring integration
+mvn verify -Pspring -pl resilience-circuitbreaker-spring -am
+
+# All tagged tests
+mvn verify -Pall-tests
+```
+
+Profile shortcuts:
+
+| Profile | Runs |
+|---------|------|
+| `unit` | `@Tag("unit")` only |
+| `contract` | `@Tag("contract")` only |
+| `redis` | `@Tag("redis")` ITs |
+| `spring` | `@Tag("spring")` ITs |
+| `all-tests` | unit + contract + redis + spring + slow |
+
+### Redis integration tests
+
+Redis ITs need **Docker** with the `redis:7-alpine` image available (`docker pull redis:7-alpine`).
+
+Maven starts and stops a disposable container via [`scripts/redis-it.sh`](scripts/redis-it.sh) on port **6380** (configurable with `REDIS_IT_PORT`). Manual control:
+
+```bash
+./scripts/redis-it.sh start
+mvn verify -Predis -pl resilience-circuitbreaker-redis -am
+./scripts/redis-it.sh stop
+```
+
+Tests connect to `127.0.0.1:6380` by default (`REDIS_IT_HOST` / `REDIS_IT_PORT` to override).
+
+**What they prove:**
+
+- `RedisSharedStateRedisIT` — OPEN state visible across two registries; tenant isolation; store wraps Redis read failures
+- `RedisFailureRedisIT` — connection refused when Redis is unavailable (no container needed)
+
+### Spring integration tests
+
+No Docker. Uses `ApplicationContextRunner` and direct resolver tests:
+
+- `CircuitBreakerAutoConfigurationSpringIT` — `@ConditionalOnMissingBean` preserves user beans
+- `SpringExpressionResourceKeyResolverSpringIT` — SpEL `#request.templateId`, `#tenantId`
+
+### CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `mvn clean verify` (unit + contract). Redis and Spring ITs are run locally before release; CI can be extended to run `-Pall-tests` when Docker is available.
+
+### Coverage
+
+JaCoCo reports are generated without coverage gates:
+
+```bash
+mvn clean verify jacoco:report
+```
+
+Open the aggregated HTML report at [`target/site/jacoco/index.html`](target/site/jacoco/index.html). Per-module reports are also under `{module}/target/site/jacoco/index.html`.
 
 ---
 
