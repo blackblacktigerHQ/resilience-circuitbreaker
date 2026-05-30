@@ -79,18 +79,18 @@ public class CircuitBreakerProperties {
     public CircuitBreakerConfig toGlobalDefaultConfig() {
         return CircuitBreakerConfig.builder()
                 .mode(defaults.getMode())
-                .failureCountThreshold(defaults.getFailureThresholdCount())
+                .failureCountThreshold(defaults.getFailureCountThreshold())
                 .minimumNumberOfCalls(defaults.getMinimumNumberOfCalls())
                 .slidingWindowType(defaults.getSlidingWindowType())
                 .slidingWindowSizeInCalls(defaults.getSlidingWindowSizeInCalls())
                 .slidingWindowDurationInSecs(defaults.getSlidingWindowDurationInSecs())
-                .failureRateThresholdPercentage(defaults.getFailureRateThresholdPercent())
+                .failureRateThresholdPercentage(defaults.getFailureRateThresholdPercentage())
                 .openStateDurationInSecs(defaults.getOpenStateDurationInSecs())
                 .halfOpenMaxCallsCount(defaults.getHalfOpenMaxCallsCount())
                 .halfOpenSuccessThresholdCount(defaults.getHalfOpenSuccessThresholdCount())
                 .slowCallThresholdInSecs(defaults.getSlowCallThresholdInSecs())
                 .slowCallCountThreshold(defaults.getSlowCallCountThreshold())
-                .slowCallRateThresholdPercentage(defaults.getSlowCallRateThresholdPercent())
+                .slowCallRateThresholdPercentage(defaults.getSlowCallRateThresholdPercentage())
                 .eventPublishingEnabled(defaults.isEventPublishingEnabled())
                 .build();
     }
@@ -108,7 +108,7 @@ public class CircuitBreakerProperties {
         private SlidingWindowType slidingWindowType = CircuitBreakerConfig.DEFAULT_SLIDING_WINDOW_TYPE;
 
         @Min(1)
-        private int failureThresholdCount = CircuitBreakerConfig.DEFAULT_FAILURE_COUNT_THRESHOLD;
+        private int failureCountThreshold = CircuitBreakerConfig.DEFAULT_FAILURE_COUNT_THRESHOLD;
 
         @Min(1)
         private int minimumNumberOfCalls = CircuitBreakerConfig.DEFAULT_MINIMUM_NUMBER_OF_CALLS;
@@ -121,7 +121,7 @@ public class CircuitBreakerProperties {
 
         @Min(0)
         @Max(100)
-        private int failureRateThresholdPercent = CircuitBreakerConfig.DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE;
+        private int failureRateThresholdPercentage = CircuitBreakerConfig.DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE;
 
         @Min(0)
         private long openStateDurationInSecs = CircuitBreakerConfig.DEFAULT_OPEN_STATE_DURATION_IN_SECS;
@@ -137,7 +137,7 @@ public class CircuitBreakerProperties {
 
         @Min(0)
         @Max(100)
-        private int slowCallRateThresholdPercent = CircuitBreakerConfig.DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE;
+        private int slowCallRateThresholdPercentage = CircuitBreakerConfig.DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE;
 
         private int slowCallCountThreshold = CircuitBreakerConfig.DEFAULT_SLOW_CALL_COUNT_THRESHOLD;
 
@@ -159,12 +159,12 @@ public class CircuitBreakerProperties {
             this.slidingWindowType = slidingWindowType;
         }
 
-        public int getFailureThresholdCount() {
-            return failureThresholdCount;
+        public int getFailureCountThreshold() {
+            return failureCountThreshold;
         }
 
-        public void setFailureThresholdCount(int failureThresholdCount) {
-            this.failureThresholdCount = failureThresholdCount;
+        public void setFailureCountThreshold(int failureCountThreshold) {
+            this.failureCountThreshold = failureCountThreshold;
         }
 
         public int getMinimumNumberOfCalls() {
@@ -191,12 +191,12 @@ public class CircuitBreakerProperties {
             this.slidingWindowDurationInSecs = slidingWindowDurationInSecs;
         }
 
-        public int getFailureRateThresholdPercent() {
-            return failureRateThresholdPercent;
+        public int getFailureRateThresholdPercentage() {
+            return failureRateThresholdPercentage;
         }
 
-        public void setFailureRateThresholdPercent(int failureRateThresholdPercent) {
-            this.failureRateThresholdPercent = failureRateThresholdPercent;
+        public void setFailureRateThresholdPercentage(int failureRateThresholdPercentage) {
+            this.failureRateThresholdPercentage = failureRateThresholdPercentage;
         }
 
         public long getOpenStateDurationInSecs() {
@@ -231,12 +231,12 @@ public class CircuitBreakerProperties {
             this.slowCallThresholdInSecs = slowCallThresholdInSecs;
         }
 
-        public int getSlowCallRateThresholdPercent() {
-            return slowCallRateThresholdPercent;
+        public int getSlowCallRateThresholdPercentage() {
+            return slowCallRateThresholdPercentage;
         }
 
-        public void setSlowCallRateThresholdPercent(int slowCallRateThresholdPercent) {
-            this.slowCallRateThresholdPercent = slowCallRateThresholdPercent;
+        public void setSlowCallRateThresholdPercentage(int slowCallRateThresholdPercentage) {
+            this.slowCallRateThresholdPercentage = slowCallRateThresholdPercentage;
         }
 
         public int getSlowCallCountThreshold() {

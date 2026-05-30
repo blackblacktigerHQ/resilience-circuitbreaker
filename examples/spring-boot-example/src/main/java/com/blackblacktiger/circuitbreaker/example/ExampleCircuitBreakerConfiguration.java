@@ -18,7 +18,7 @@ class ExampleCircuitBreakerConfiguration {
                 return;
             }
             CircuitBreakerConfig demoDefaults = CircuitBreakerConfig.builder()
-                    .failureThresholdCount(3)
+                    .failureCountThreshold(3)
                     .minimumNumberOfCalls(3)
                     .openStateDurationInSecs(30)
                     .build();

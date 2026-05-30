@@ -1,8 +1,46 @@
 # resilience-circuitbreaker
 
+[![CI](https://github.com/blackblacktigerHQ/resilience-circuitbreaker/actions/workflows/ci.yml/badge.svg?branch=v0.1.0)](https://github.com/blackblacktigerHQ/resilience-circuitbreaker/actions/workflows/ci.yml)
+
 Distributed, resource-level circuit breaker library for Java 21.
 
 Circuit breaker state is keyed by **resource** (for example `GLOBAL:EXTERNAL_API:slack.sendMessage`), not by Java method. Multiple methods or services that resolve to the same resource key share one circuit.
+
+## Getting started
+
+Artifacts are published to Maven Central under `com.blackblacktiger`.
+
+**Spring Boot** (recommended):
+
+```xml
+<dependency>
+    <groupId>com.blackblacktiger</groupId>
+    <artifactId>resilience-circuitbreaker-spring-boot-starter</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
+
+For Redis-backed distributed state, also add:
+
+```xml
+<dependency>
+    <groupId>com.blackblacktiger</groupId>
+    <artifactId>resilience-circuitbreaker-redis</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
+
+**Core only** (no Spring):
+
+```xml
+<dependency>
+    <groupId>com.blackblacktiger</groupId>
+    <artifactId>resilience-circuitbreaker-core</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
+
+While developing from source, use `0.1.0-SNAPSHOT` after `mvn install`. See [RELEASING.md](RELEASING.md) for the Maven Central publish process.
 
 ## Configuration
 
@@ -138,7 +176,7 @@ timing and counts; only call rejection is skipped.
 
 | Event | Use it to tune |
 |-------|----------------|
-| `STATE_CHANGED` → `OPEN` | `failureThresholdCount`, rate thresholds, `minimumNumberOfCalls` |
+| `STATE_CHANGED` → `OPEN` | `failureCountThreshold`, rate thresholds, `minimumNumberOfCalls` |
 | `DRY_RUN_WOULD_BLOCK` | Impact if LIVE had been enabled (volume of blocked calls) |
 | `SLOW_CALL` + `durationMs` | `slowCallThresholdInSecs` (e.g. p95/p99 latency) |
 | `STATE_CHANGED` `OPEN` → `HALF_OPEN` | `openStateDurationInSecs` (compare timestamps / `snapshot.openUntil`) |
@@ -154,21 +192,21 @@ Example log line (abbreviated):
 circuit-breaker calibration type=STATE_CHANGED resource=GLOBAL:EXTERNAL_API:email.send mode=DRY_RUN
   oldState=CLOSED newState=OPEN reason=Failure threshold reached
   failureCount=3 totalCallCount=3 failureRate=100.0
-  metadata={config.failureThresholdCount=3, config.openStateDurationInSecs=30, ...}
+  metadata={config.failureCountThreshold=3, config.openStateDurationInSecs=30, ...}
 ```
 
-From this you might decide: keep `failureThresholdCount=3`, or raise it if the open was too sensitive;
+From this you might decide: keep `failureCountThreshold=3`, or raise it if the open was too sensitive;
 adjust `openStateDurationInSecs` after measuring time spent in OPEN.
 
 ### Mapping observations to config fields
 
 | Observation in logs | Suggested config |
 |---------------------|------------------|
-| `failureCount` when reason is `Failure threshold reached` | `failureThresholdCount` |
+| `failureCount` when reason is `Failure threshold reached` | `failureCountThreshold` |
 | `totalCallCount` when reason is rate-based | `minimumNumberOfCalls` |
-| `failureRate` when reason is `Failure rate threshold exceeded` | `failureRateThresholdPercent` |
+| `failureRate` when reason is `Failure rate threshold exceeded` | `failureRateThresholdPercentage` |
 | `durationMs` on `SLOW_CALL` events | `slowCallThresholdInSecs` |
-| `slowCallRate` when reason is `Slow call rate threshold exceeded` | `slowCallRateThresholdPercent` |
+| `slowCallRate` when reason is `Slow call rate threshold exceeded` | `slowCallRateThresholdPercentage` |
 | Time between OPEN and HALF_OPEN transitions | `openStateDurationInSecs` |
 | Trial calls during HALF_OPEN | `halfOpenMaxCallsCount` |
 | Successes before CLOSED | `halfOpenSuccessThresholdCount` |
@@ -223,7 +261,7 @@ Use `config.countsAsFailure(throwable)` to check classification programmatically
 
 ```java
 CircuitBreakerConfig strict = CircuitBreakerConfig.builder()
-        .failureThresholdCount(3)
+        .failureCountThreshold(3)
         .minimumNumberOfCalls(3)
         .openStateDurationInSecs(30)
         .build();
@@ -249,7 +287,7 @@ Add the Spring Boot starter (auto-configuration is discovered automatically):
 <dependency>
     <groupId>com.blackblacktiger</groupId>
     <artifactId>resilience-circuitbreaker-spring-boot-starter</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
@@ -261,7 +299,7 @@ resilience:
     enabled: true
     store-type: redis   # use memory only for single-instance local dev
     defaults:
-      failure-threshold-count: 5
+      failure-count-threshold: 5
       minimum-number-of-calls: 10
       open-state-duration-in-secs: 60
     redis:
@@ -307,7 +345,7 @@ class DemoConfig {
         return args -> {
             if (repository instanceof InMemoryCircuitBreakerConfigRepository inMemory) {
                 CircuitBreakerConfig demo = CircuitBreakerConfig.builder()
-                        .failureThresholdCount(3)
+                        .failureCountThreshold(3)
                         .minimumNumberOfCalls(3)
                         .build();
                 inMemory.registerTypeOverride(ResourceType.EXTERNAL_API, demo);

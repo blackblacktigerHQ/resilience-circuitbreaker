@@ -10,7 +10,7 @@ resilience:
     enabled: true
     store-type: redis
     defaults:
-      failure-threshold-count: 5
+      failure-count-threshold: 5
       minimum-number-of-calls: 10
       open-state-duration-in-secs: 60
     redis:

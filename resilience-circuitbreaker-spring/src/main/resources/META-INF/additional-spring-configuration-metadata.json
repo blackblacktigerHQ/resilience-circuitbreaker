@@ -31,9 +31,9 @@
       "defaultValue": 60
     },
     {
-      "name": "resilience.circuitbreaker.defaults.failure-threshold-count",
+      "name": "resilience.circuitbreaker.defaults.failure-count-threshold",
       "type": "java.lang.Integer",
-      "description": "Absolute failure count that opens the circuit while CLOSED (maps to failureCountThreshold).",
+      "description": "Absolute failure count that opens the circuit while CLOSED.",
       "defaultValue": 5
     },
     {

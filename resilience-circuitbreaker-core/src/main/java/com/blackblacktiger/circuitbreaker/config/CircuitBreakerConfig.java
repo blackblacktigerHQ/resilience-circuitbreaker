@@ -39,12 +39,6 @@ public final class CircuitBreakerConfig {
     /** Default absolute failure count that opens the circuit. */
     public static final int DEFAULT_FAILURE_COUNT_THRESHOLD = 5;
 
-    /**
-     * @deprecated Use {@link #DEFAULT_FAILURE_COUNT_THRESHOLD}.
-     */
-    @Deprecated
-    public static final int DEFAULT_FAILURE_THRESHOLD_COUNT = DEFAULT_FAILURE_COUNT_THRESHOLD;
-
     /** Default minimum calls required before rate-based opening is evaluated. */
     public static final int DEFAULT_MINIMUM_NUMBER_OF_CALLS = 10;
 
@@ -64,12 +58,6 @@ public final class CircuitBreakerConfig {
     /** Default failure-rate threshold (0–100 percent) that can open the circuit. */
     public static final int DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE = 50;
 
-    /**
-     * @deprecated Use {@link #DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE}.
-     */
-    @Deprecated
-    public static final int DEFAULT_FAILURE_RATE_THRESHOLD_PERCENT = DEFAULT_FAILURE_RATE_THRESHOLD_PERCENTAGE;
-
     /** Default duration in seconds the circuit remains {@code OPEN} before moving to {@code HALF_OPEN}. */
     public static final int DEFAULT_OPEN_STATE_DURATION_IN_SECS = 60;
 
@@ -84,12 +72,6 @@ public final class CircuitBreakerConfig {
 
     /** Default slow-call rate threshold (0–100 percent) that can open the circuit. */
     public static final int DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE = 50;
-
-    /**
-     * @deprecated Use {@link #DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE}.
-     */
-    @Deprecated
-    public static final int DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENT = DEFAULT_SLOW_CALL_RATE_THRESHOLD_PERCENTAGE;
 
     /** Disabled slow-call count threshold ({@link Integer#MAX_VALUE}). */
     public static final int DEFAULT_SLOW_CALL_COUNT_THRESHOLD = Integer.MAX_VALUE;
@@ -170,14 +152,6 @@ public final class CircuitBreakerConfig {
         return failureCountThreshold;
     }
 
-    /**
-     * @deprecated Use {@link #failureCountThreshold()}.
-     */
-    @Deprecated
-    public int failureThresholdCount() {
-        return failureCountThreshold;
-    }
-
     /** Minimum calls before rate-based opening thresholds are evaluated. */
     public int minimumNumberOfCalls() {
         return minimumNumberOfCalls;
@@ -221,14 +195,6 @@ public final class CircuitBreakerConfig {
         return failureRateThresholdPercentage;
     }
 
-    /**
-     * @deprecated Use {@link #failureRateThresholdPercentage()}.
-     */
-    @Deprecated
-    public int failureRateThresholdPercent() {
-        return failureRateThresholdPercentage;
-    }
-
     /** Duration the circuit stays {@code OPEN} before transitioning to {@code HALF_OPEN}. */
     public Duration openStateDuration() {
         return openStateDuration;
@@ -269,14 +235,6 @@ public final class CircuitBreakerConfig {
 
     /** Slow-call rate threshold (0–100 percent) after {@link #minimumNumberOfCalls()}. */
     public int slowCallRateThresholdPercentage() {
-        return slowCallRateThresholdPercentage;
-    }
-
-    /**
-     * @deprecated Use {@link #slowCallRateThresholdPercentage()}.
-     */
-    @Deprecated
-    public int slowCallRateThresholdPercent() {
         return slowCallRateThresholdPercentage;
     }
 
@@ -468,14 +426,6 @@ public final class CircuitBreakerConfig {
         }
 
         /**
-         * @deprecated Use {@link #failureCountThreshold(int)}.
-         */
-        @Deprecated
-        public Builder failureThresholdCount(int failureThresholdCount) {
-            return failureCountThreshold(failureThresholdCount);
-        }
-
-        /**
          * Sets the minimum number of recorded calls before rate-based opening rules apply.
          * Default: {@link #DEFAULT_MINIMUM_NUMBER_OF_CALLS}.
          */
@@ -532,14 +482,6 @@ public final class CircuitBreakerConfig {
         public Builder failureRateThresholdPercentage(int failureRateThresholdPercentage) {
             this.failureRateThresholdPercentage = failureRateThresholdPercentage;
             return this;
-        }
-
-        /**
-         * @deprecated Use {@link #failureRateThresholdPercentage(int)}.
-         */
-        @Deprecated
-        public Builder failureRateThresholdPercent(int failureRateThresholdPercent) {
-            return failureRateThresholdPercentage(failureRateThresholdPercent);
         }
 
         /**
@@ -612,14 +554,6 @@ public final class CircuitBreakerConfig {
         public Builder slowCallRateThresholdPercentage(int slowCallRateThresholdPercentage) {
             this.slowCallRateThresholdPercentage = slowCallRateThresholdPercentage;
             return this;
-        }
-
-        /**
-         * @deprecated Use {@link #slowCallRateThresholdPercentage(int)}.
-         */
-        @Deprecated
-        public Builder slowCallRateThresholdPercent(int slowCallRateThresholdPercent) {
-            return slowCallRateThresholdPercentage(slowCallRateThresholdPercent);
         }
 
         /**

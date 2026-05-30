@@ -125,18 +125,14 @@ The project needs a solid test foundation — contributions here are especially 
 
 Artifacts are published to **Maven Central** under `com.blackblacktiger`.
 
-- **SemVer** after `1.0.0`.
-- **Patch** — bug fixes, internal changes, docs.
-- **Minor** — backward-compatible API additions.
-- **Major** — breaking public API or materially different breaker semantics.
+- **0.x** — initial public API; minor releases may include breaking changes until `1.0.0`.
+- **SemVer** from `1.0.0` — patch (bug fixes), minor (compatible additions), major (breaking changes).
 
 Breaking changes require:
 
 - Migration notes in README / CHANGELOG
-- Deprecation period when feasible
+- Deprecation period when feasible (after `1.0.0`)
 - Clear rationale in the issue/PR
-
-Config field renames (for example `failureThreshold` → `failureThresholdCount`) are **breaking** for public API.
 
 ---
 
