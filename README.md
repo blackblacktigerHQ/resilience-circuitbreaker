@@ -1,6 +1,9 @@
 # resilience-circuitbreaker
 
 [![CI](https://github.com/blackblacktigerHQ/resilience-circuitbreaker/actions/workflows/ci.yml/badge.svg?branch=v0.1.0)](https://github.com/blackblacktigerHQ/resilience-circuitbreaker/actions/workflows/ci.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/com.blackblacktiger/resilience-circuitbreaker-core)](https://central.sonatype.com/artifact/com.blackblacktiger/resilience-circuitbreaker-core)
+![Java](https://img.shields.io/badge/Java-21-orange)
+![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
 
 Distributed, resource-level circuit breaker library for Java 21.
 
