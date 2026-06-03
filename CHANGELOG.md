@@ -7,9 +7,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.1.1] - Unreleased
+
+### Changed
+
+- Micrometer counters use tags `tenantId`, `resourceType`, `resourceId`, `state`, and `mode`; `circuitbreaker.state.changed` replaces `circuitbreaker.state.transitions`.
+- README, ARCHITECTURE, and REDIS docs expanded for Redis availability, config precedence, SpEL `-parameters`, and observability.
+
 ### Added
 
-- Test suite (in progress).
+- Redis outage behavior documentation (startup vs runtime, readiness, fail-open/fail-closed guidance).
+- Config builder and repository precedence Javadocs.
+- Unit tests for config repository precedence and Micrometer event metrics.
 
 ## [0.1.0] - TBD
 

@@ -180,6 +180,24 @@ resilience:
       open-state-duration-in-secs: 60
 ```
 
+Override precedence and builder behavior: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#configuration-resolution).
+
+### SpEL and method parameter names
+
+When `resourceId` or `tenantId` uses SpEL with bare parameter names (for example `#templateId`), the Java compiler must retain parameter names. Enable `-parameters` in your build:
+
+```xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-compiler-plugin</artifactId>
+    <configuration>
+        <parameters>true</parameters>
+    </configuration>
+</plugin>
+```
+
+This library's parent POM and the [spring-boot-example](examples/spring-boot-example) enable this by default. Without it, SpEL resolution fails at runtime with an unknown property error.
+
 ## Spring example
 
 The [spring-boot-example](examples/spring-boot-example) demonstrates LIVE Slack (with fallback), DRY_RUN email calibration, SpEL resource keys, and programmatic usage.
@@ -228,7 +246,11 @@ resilience:
       port: 6379
 ```
 
-Setup, key layout, and operations: [docs/REDIS.md](docs/REDIS.md).
+Setup, key layout, Redis availability, and operations: [docs/REDIS.md](docs/REDIS.md).
+
+## Observability
+
+With Spring Boot Actuator and Micrometer on the classpath, counters are published for blocked calls, successes, failures, state changes, and DRY_RUN would-block events. Tag dimensions: `tenantId`, `resourceType`, `resourceId`, `state`, `mode`. Disable with `resilience.circuitbreaker.metrics.enabled=false`. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#observability-spring).
 
 ## Quality
 

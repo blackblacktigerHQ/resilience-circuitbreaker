@@ -18,6 +18,11 @@ import java.util.Set;
  * <p>Obtain instances via {@link #builder()} or {@link #globalDefaults()}. Use
  * {@link CircuitBreakerConfigRepository} to supply global defaults and per-resource overrides.
  *
+ * <p>{@link Builder#builder()} starts from library {@code DEFAULT_*} constants — not from a repository.
+ * Use {@link #toBuilder()} on {@link #globalDefaults()} or a repository template when you want to
+ * inherit existing values before applying overrides. See
+ * {@link InMemoryCircuitBreakerConfigRepository} for override precedence.
+ *
  * <p>While {@code CLOSED}, the circuit opens when <em>any</em> of the following is true:
  * <ul>
  *   <li>{@code failureCount >= failureCountThreshold} (absolute; ignores minimum calls)</li>
@@ -358,7 +363,20 @@ public final class CircuitBreakerConfig {
         return Collections.unmodifiableSet(new LinkedHashSet<>(source));
     }
 
-    /** Builder for {@link CircuitBreakerConfig}. */
+    /**
+     * Builds {@link CircuitBreakerConfig} instances.
+     *
+     * <p>{@link CircuitBreakerConfig#builder()} initializes every field from library constants
+     * ({@link CircuitBreakerConfig#DEFAULT_FAILURE_COUNT_THRESHOLD} and related {@code DEFAULT_*}
+     * fields). It does not read from a {@link CircuitBreakerConfigRepository}.
+     *
+     * <p>{@link CircuitBreakerConfig#toBuilder()} copies all fields from an existing config. Use this
+     * when registering repository overrides so selective changes retain the rest of a template
+     * (for example {@code globalDefault.toBuilder().failureCountThreshold(3).build()}).
+     *
+     * <p>{@link InMemoryCircuitBreakerConfigRepository} does not merge fields across precedence
+     * levels — a type or global template is a complete config object.
+     */
     public static final class Builder {
         private ResourceKey resourceKey;
         private CircuitBreakerMode mode = CircuitBreakerMode.LIVE;
