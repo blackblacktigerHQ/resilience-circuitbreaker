@@ -263,6 +263,10 @@ With Spring Boot Actuator and Micrometer on the classpath, counters are publishe
 
 Run locally: `mvn test` · Redis ITs: `mvn verify -Predis -pl resilience-circuitbreaker-redis -am` · Spring ITs: `mvn verify -Pspring -pl resilience-circuitbreaker-spring -am`
 
+## External validation
+
+v0.1.1 passed the external black-box testbed (**12/12** passing: **3/3** unit, **10/10** integration) covering LIVE/DRY_RUN modes, tenant and resource isolation, Redis shared state, Redis outage handling, slow-call thresholds, and type-level config overrides. Details: [docs/VALIDATION.md](docs/VALIDATION.md).
+
 ## Roadmap
 
 ### 0.2.x
@@ -285,6 +289,7 @@ Run locally: `mvn test` · Redis ITs: `mvn verify -Predis -pl resilience-circuit
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, state machine, HLD diagrams |
 | [docs/DRY_RUN.md](docs/DRY_RUN.md) | Safe calibration before LIVE |
 | [docs/REDIS.md](docs/REDIS.md) | Distributed state with Redis |
+| [docs/VALIDATION.md](docs/VALIDATION.md) | External black-box testbed results (v0.1.1) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development, testing, contribution guide |
 | [RELEASING.md](RELEASING.md) | Release and Maven Central publish |
 

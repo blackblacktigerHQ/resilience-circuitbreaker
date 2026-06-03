@@ -19,6 +19,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Redis outage behavior documentation (startup vs runtime, readiness, fail-open/fail-closed guidance).
 - Config builder and repository precedence Javadocs.
 - Unit tests for config repository precedence and Micrometer event metrics.
+- [docs/VALIDATION.md](docs/VALIDATION.md) — external black-box testbed summary for v0.1.1 (12/12 passing: 3/3 unit, 10/10 integration).
+
+### Validated
+
+- v0.1.1 passed the external `resilience-circuitbreaker-testbed` black-box suite (12/12 passing: 3/3 unit, 10/10 integration). Scenarios: LIVE open/half-open/close, DRY_RUN calibration, tenant and resource isolation, Redis shared state, Redis outage behavior, slow-call thresholds, and type-level config overrides.
 
 ## [0.1.0] - TBD
 
