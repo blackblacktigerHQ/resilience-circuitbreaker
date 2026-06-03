@@ -2,7 +2,7 @@
 
 Distributed circuit breakers with tenant-aware resource isolation for multi-tenant SaaS platforms.
 
-[![CI](https://github.com/blackblacktigerHQ/resilience-circuitbreaker/actions/workflows/ci.yml/badge.svg?branch=v0.1.0)](https://github.com/blackblacktigerHQ/resilience-circuitbreaker/actions/workflows/ci.yml)
+[![CI](https://github.com/blackblacktigerHQ/resilience-circuitbreaker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/blackblacktigerHQ/resilience-circuitbreaker/actions/workflows/ci.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/com.blackblacktiger/resilience-circuitbreaker-core)](https://central.sonatype.com/artifact/com.blackblacktiger/resilience-circuitbreaker-core)
 ![Java](https://img.shields.io/badge/Java-21-orange)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
@@ -134,7 +134,7 @@ Artifacts are on Maven Central under `com.blackblacktiger`.
 <dependency>
     <groupId>com.blackblacktiger</groupId>
     <artifactId>resilience-circuitbreaker-spring-boot-starter</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
 </dependency>
 ```
 
@@ -160,7 +160,7 @@ String chargeFallback(PaymentRequest request, Throwable cause) {
 <dependency>
     <groupId>com.blackblacktiger</groupId>
     <artifactId>resilience-circuitbreaker-core</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
 </dependency>
 ```
 
@@ -233,7 +233,7 @@ Add Redis when multiple replicas must share circuit state:
 <dependency>
     <groupId>com.blackblacktiger</groupId>
     <artifactId>resilience-circuitbreaker-redis</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
 </dependency>
 ```
 

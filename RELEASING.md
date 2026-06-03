@@ -39,21 +39,21 @@ The server `id` must match `publishingServerId` in the parent POM (`central`).
 3. Bump version to a release (no `-SNAPSHOT`):
 
    ```bash
-   mvn versions:set -DnewVersion=0.1.0 -DgenerateBackupPoms=false
+   mvn versions:set -DnewVersion=0.1.1 -DgenerateBackupPoms=false
    ```
 
-4. Commit: `Release 0.1.0`
+4. Commit: `Release 0.1.1`
 5. Tag and push:
 
    ```bash
-   git tag -a v0.1.0 -m "Release 0.1.0"
-   git push origin v0.1.0
+   git tag -a v0.1.1 -m "Release 0.1.1"
+   git push origin v0.1.1
    ```
 
 6. CI (`.github/workflows/release.yml`) publishes on tag push, or publish locally:
 
    ```bash
-   mvn -B -P release clean deploy -pl '!examples/spring-boot-example'
+   mvn -B -P release clean deploy -pl '!examples/spring-boot-example,!coverage' -am
    ```
 
 7. Create a [GitHub Release](https://github.com/blackblacktigerHQ/resilience-circuitbreaker/releases) from the tag with notes from `CHANGELOG.md`.
@@ -61,8 +61,8 @@ The server `id` must match `publishingServerId` in the parent POM (`central`).
 8. Bump to the next snapshot:
 
    ```bash
-   mvn versions:set -DnewVersion=0.1.1-SNAPSHOT -DgenerateBackupPoms=false
-   git commit -am "Prepare next development version 0.1.1-SNAPSHOT"
+   mvn versions:set -DnewVersion=0.1.2-SNAPSHOT -DgenerateBackupPoms=false
+   git commit -am "Prepare next development version 0.1.2-SNAPSHOT"
    ```
 
 ## Published artifacts

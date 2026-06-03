@@ -96,7 +96,7 @@ Add the Redis module and set `store-type`:
 <dependency>
     <groupId>com.blackblacktiger</groupId>
     <artifactId>resilience-circuitbreaker-redis</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
 </dependency>
 ```
 
