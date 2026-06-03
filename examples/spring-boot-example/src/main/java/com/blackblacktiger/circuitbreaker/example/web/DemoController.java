@@ -51,7 +51,7 @@ public class DemoController {
     }
 
     @PostMapping("/demo/simulate-failures")
-    public Map<String, Object> simulateFailures(@RequestParam(defaultValue = "true") boolean enabled) {
+    public Map<String, Object> simulateFailures(@RequestParam(name = "enabled", defaultValue = "true") boolean enabled) {
         externalClient.setSimulateFailures(enabled);
         return Map.of(
                 "simulateFailures", externalClient.isSimulatingFailures(),

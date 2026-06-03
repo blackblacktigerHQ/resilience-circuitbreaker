@@ -1,20 +1,21 @@
 package com.blackblacktiger.circuitbreaker.spring.actuator;
 
-import com.blackblacktiger.circuitbreaker.core.CircuitBreakerRegistry;
 import com.blackblacktiger.circuitbreaker.core.CircuitBreakerState;
 import com.blackblacktiger.circuitbreaker.event.CircuitBreakerEvent;
 import com.blackblacktiger.circuitbreaker.event.CircuitBreakerEventPublisher;
 import com.blackblacktiger.circuitbreaker.event.CircuitBreakerEventType;
+import com.blackblacktiger.circuitbreaker.resource.ResourceKey;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 /**
- * Records Micrometer counters for circuit breaker events.
+ * Records Micrometer counters for circuit breaker events when a {@link MeterRegistry} is available.
  */
 public final class MicrometerCircuitBreakerEventPublisher implements CircuitBreakerEventPublisher {
 
@@ -36,27 +37,30 @@ public final class MicrometerCircuitBreakerEventPublisher implements CircuitBrea
     }
 
     private void recordMetrics(CircuitBreakerEvent event) {
-        List<Tag> tags = List.of(
-                Tag.of("resource", event.resourceKey().toCanonicalString()),
-                Tag.of("type", event.type().name()));
+        List<Tag> tags = tagsFor(event);
 
         switch (event.type()) {
             case CALL_BLOCKED, HALF_OPEN_TRIAL_REJECTED -> counter("circuitbreaker.calls.blocked", tags).increment();
-            case CALL_ALLOWED, HALF_OPEN_TRIAL_ALLOWED -> counter("circuitbreaker.calls.allowed", tags).increment();
             case CALL_SUCCESS -> counter("circuitbreaker.calls.success", tags).increment();
             case CALL_FAILURE -> counter("circuitbreaker.calls.failure", tags).increment();
-            case SLOW_CALL -> counter("circuitbreaker.calls.slow", tags).increment();
-            case STATE_CHANGED -> {
-                counter("circuitbreaker.state.transitions", tags).increment();
-                if (event.newState() == com.blackblacktiger.circuitbreaker.core.CircuitBreakerState.OPEN) {
-                    counter("circuitbreaker.state.opened", tags).increment();
-                }
-            }
+            case STATE_CHANGED -> counter("circuitbreaker.state.changed", tags).increment();
             case DRY_RUN_WOULD_BLOCK -> counter("circuitbreaker.dryrun.would_block", tags).increment();
             default -> {
-                // No metric for other event types.
+                // Other event types are not exported as counters.
             }
         }
+    }
+
+    static List<Tag> tagsFor(CircuitBreakerEvent event) {
+        ResourceKey resourceKey = event.resourceKey();
+        CircuitBreakerState state = event.newState() != null ? event.newState() : event.oldState();
+        List<Tag> tags = new ArrayList<>(5);
+        tags.add(Tag.of("tenantId", resourceKey.effectiveTenantId()));
+        tags.add(Tag.of("resourceType", resourceKey.resourceType().name()));
+        tags.add(Tag.of("resourceId", resourceKey.resourceId()));
+        tags.add(Tag.of("state", state == null ? "UNKNOWN" : state.name()));
+        tags.add(Tag.of("mode", event.mode().name()));
+        return List.copyOf(tags);
     }
 
     private Counter counter(String name, List<Tag> tags) {

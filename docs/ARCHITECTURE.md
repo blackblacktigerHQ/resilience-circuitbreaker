@@ -153,13 +153,49 @@ Transition decisions live in `CircuitBreakerTransitionPolicy` (default: `Default
 
 ## Configuration resolution
 
-`InMemoryCircuitBreakerConfigRepository` resolves in order:
+`InMemoryCircuitBreakerConfigRepository` resolves in order (highest precedence first):
 
-1. Exact `ResourceKey` override
-2. `ResourceType` override
-3. Global default
+1. Exact `ResourceKey` override — `registerOverride(key, config)`
+2. `ResourceType` override — `registerTypeOverride(type, config)`
+3. Global default — constructor argument or Spring `resilience.circuitbreaker.defaults.*`
 
-Spring Boot binds global defaults from `resilience.circuitbreaker.defaults.*` in `application.yml`.
+Spring Boot binds global defaults from `application.yml` only. Per-resource and per-type overrides are registered programmatically on `InMemoryCircuitBreakerConfigRepository` (or a custom `CircuitBreakerConfigRepository`).
+
+### Builder defaults vs repository templates
+
+| API | Default source |
+|-----|----------------|
+| `CircuitBreakerConfig.builder()` | Library constants (`DEFAULT_*` fields). Does **not** read from a repository. |
+| `CircuitBreakerConfig.globalDefaults()` | Same as `builder().build()`. |
+| `config.toBuilder()` | Copies all fields from `config`. |
+
+There is **no field-level merge** across precedence levels. A type override is a full config template: unset fields on that template retain whatever values were on the config object you registered, not values from the global default.
+
+To inherit global defaults and change one field:
+
+```java
+repository.registerTypeOverride(
+        ResourceType.EXTERNAL_API,
+        globalDefault.toBuilder().failureCountThreshold(3).build());
+```
+
+`@CircuitProtected(mode = …)` overrides **mode** for that method only; it does not change other config fields.
+
+## Observability (Spring)
+
+When Spring Boot Actuator and Micrometer are on the classpath and `resilience.circuitbreaker.metrics.enabled=true` (default), the event publisher emits these counters:
+
+| Metric | When incremented |
+|--------|------------------|
+| `circuitbreaker.calls.blocked` | LIVE call rejected (OPEN or half-open limit) |
+| `circuitbreaker.calls.success` | Successful protected call |
+| `circuitbreaker.calls.failure` | Counted failure |
+| `circuitbreaker.state.changed` | CLOSED ↔ OPEN ↔ HALF_OPEN transition |
+| `circuitbreaker.dryrun.would_block` | DRY_RUN call that LIVE would block |
+
+Tags: `tenantId`, `resourceType`, `resourceId`, `state`, `mode`.
+
+Metrics are optional — without a `MeterRegistry` bean, only logging event publishing is used. The core module has no Actuator dependency.
 
 ## Distributed state
 

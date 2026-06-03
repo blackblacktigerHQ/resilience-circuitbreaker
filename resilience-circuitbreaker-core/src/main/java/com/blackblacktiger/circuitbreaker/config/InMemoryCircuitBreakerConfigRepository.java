@@ -11,6 +11,10 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Resolution order for {@link #getConfig(ResourceKey)}:
  * exact resource key override → {@link ResourceType} override → global default.
+ *
+ * <p>Overrides are full config templates, not partial patches. Build type overrides from
+ * {@code globalDefault.toBuilder().…} when you need global values with selective changes.
+ * {@link CircuitBreakerConfig#builder()} alone always starts from library {@code DEFAULT_*} constants.
  */
 public final class InMemoryCircuitBreakerConfigRepository implements CircuitBreakerConfigRepository {
 

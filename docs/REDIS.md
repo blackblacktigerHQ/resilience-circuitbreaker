@@ -166,7 +166,40 @@ mvn -pl examples/spring-boot-example spring-boot:run -Dspring-boot.run.profiles=
 - **Inspect state** — `HGETALL cb:GLOBAL:EXTERNAL_API:slack.sendMessage:state` (field layout is internal; prefer application APIs or actuator).
 - **Do not flush production DB** — `FLUSHDB` clears all circuit state.
 - **Latency** — every protected call may perform Redis reads and updates. Benchmark and size Redis connections appropriately for expected request volume.
-- **Failures** — store errors surface as `CircuitBreakerStoreException`; callers should treat persistent store outage as a platform concern (fail open/closed is application policy outside this library).
+
+## Redis availability
+
+When `store-type: redis`, **Redis is on the critical path** for every protected call. The library does not fall back to in-memory state automatically.
+
+### Startup vs runtime
+
+| Phase | Behavior |
+|-------|----------|
+| **Startup** | Spring creates a Lettuce connection when the `circuitBreakerRedisConnection` bean is initialized. If Redis is unreachable, application startup fails unless you provide a custom connection bean or lazy wiring. |
+| **Runtime** | Reads and updates go through `RedisCircuitBreakerStateStore`. Connection or command failures surface as `CircuitBreakerStoreException` on the calling thread. |
+
+Treat Redis as a required dependency for Redis-backed deployments — similar to a primary database used on the request path.
+
+### Readiness and health checks
+
+Include Redis connectivity in **readiness** (not just liveness) when `store-type=redis`:
+
+- Use your platform's Redis health check (Spring Data Redis, Lettuce ping, or a sidecar probe).
+- The library's `circuitBreaker` actuator health indicator reports **circuit states** (OPEN/CLOSED); it does **not** verify Redis connectivity.
+- Failed readiness should stop routing traffic to the instance until Redis is reachable again.
+
+### Store failures and fail-open / fail-closed
+
+Store errors propagate as `CircuitBreakerStoreException` (with the affected `ResourceKey` when available). The library does **not** choose fail-open vs fail-closed for you — that is application policy.
+
+Typical options:
+
+| Policy | When to use |
+|--------|-------------|
+| **Fail-closed** | Let the exception propagate (or map to 503). Safer when stale or unknown circuit state could overload a failing dependency. |
+| **Fail-open** | Catch `CircuitBreakerStoreException` at a boundary and proceed without circuit protection. Use only when degraded protection is acceptable during a store outage. |
+
+Wrap `@CircuitProtected` call sites or registry usage according to your SLO and blast-radius tolerance. Monitor `CircuitBreakerStoreException` rates alongside Redis health.
 
 ## Validation
 
