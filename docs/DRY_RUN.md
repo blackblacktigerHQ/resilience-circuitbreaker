@@ -52,9 +52,7 @@ public String sendEmail(String message) {
 ### Try it with the example app
 
 ```bash
-cd examples/spring-boot-example
-docker compose up -d
-mvn spring-boot:run
+mvn -pl examples/spring-boot-example spring-boot:run
 ```
 
 ```bash

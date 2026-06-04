@@ -53,7 +53,7 @@ The server `id` must match `publishingServerId` in the parent POM (`central`).
 6. CI (`.github/workflows/release.yml`) publishes on tag push, or publish locally:
 
    ```bash
-   mvn -B -P release clean deploy -pl '!examples/spring-boot-example,!coverage' -am
+   mvn -B -P release clean deploy -pl '!examples,!coverage' -am
    ```
 
 7. Create a [GitHub Release](https://github.com/blackblacktigerHQ/resilience-circuitbreaker/releases) from the tag with notes from `CHANGELOG.md`.

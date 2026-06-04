@@ -147,19 +147,15 @@ CircuitBreakerRegistry registry = new DefaultCircuitBreakerRegistry(
 
 ## Example application
 
-The Spring Boot example uses Redis by default:
+See [examples/redis-shared-state-example](../examples/redis-shared-state-example):
 
 ```bash
-cd examples/spring-boot-example
+cd examples/redis-shared-state-example
 docker compose up -d
 mvn spring-boot:run
 ```
 
-In-memory only (single JVM, no Redis):
-
-```bash
-mvn -pl examples/spring-boot-example spring-boot:run -Dspring-boot.run.profiles=memory
-```
+Run a second instance on another port to observe shared OPEN state — full walkthrough in the example README.
 
 ## Operations
 

@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: payment-gateway-example
+
+server:
+  port: 8082
+
+resilience:
+  circuitbreaker:
+    enabled: true
+    store-type: memory
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics

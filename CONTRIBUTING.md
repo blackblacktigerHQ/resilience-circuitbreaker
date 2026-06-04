@@ -56,7 +56,7 @@ When proposing changes, align with these:
 | `resilience-circuitbreaker-core` | State machine, config, registry, events — **no optional deps** |
 | `resilience-circuitbreaker-redis` | Distributed `CircuitBreakerStateStore` (Lettuce) |
 | `resilience-circuitbreaker-spring` | `@CircuitProtected` AOP, SpEL resource keys, auto-config |
-| `examples/spring-boot-example` | Runnable demo (LIVE + DRY_RUN) |
+| `examples/*` | Production-style demos — see [examples/README.md](examples/README.md) |
 
 **Extension points** (preferred integration path):
 

@@ -1,9 +1,0 @@
-# Single-instance local dev without Redis. State is JVM-local and not shared across pods.
-spring:
-  config:
-    activate:
-      on-profile: memory
-
-resilience:
-  circuitbreaker:
-    store-type: memory

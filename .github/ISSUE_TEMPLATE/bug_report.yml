@@ -64,6 +64,12 @@ body:
         - resilience-circuitbreaker-redis
         - resilience-circuitbreaker-spring
         - examples/spring-boot-example
+        - examples/redis-shared-state-example
+        - examples/webhook-delivery-example
+        - examples/payment-gateway-example
+        - examples/llm-provider-example
+        - examples/search-query-example
+        - examples/workflow-retry-example
         - Other
     validations:
       required: true

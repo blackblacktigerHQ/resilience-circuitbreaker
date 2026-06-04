@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: workflow-retry-example
+
+server:
+  port: 8085
+
+resilience:
+  circuitbreaker:
+    enabled: true
+    store-type: memory
+    defaults:
+      failure-count-threshold: 3
+      minimum-number-of-calls: 3
+      open-state-duration-in-secs: 15
+      half-open-max-calls-count: 2
+      half-open-success-threshold-count: 2
+    health:
+      enabled: true
+    metrics:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      show-details: always

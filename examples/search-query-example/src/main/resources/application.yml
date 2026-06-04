@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: search-query-example
+
+server:
+  port: 8084
+
+resilience:
+  circuitbreaker:
+    enabled: true
+    store-type: memory
+    defaults:
+      failure-count-threshold: 3
+      minimum-number-of-calls: 3
+      open-state-duration-in-secs: 30
+      slow-call-threshold-in-secs: 1
+      slow-call-rate-threshold-percentage: 50
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics

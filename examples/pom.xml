@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.blackblacktiger</groupId>
+        <artifactId>resilience-circuitbreaker</artifactId>
+        <version>0.1.1</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>examples</artifactId>
+    <packaging>pom</packaging>
+    <name>examples</name>
+    <description>Production-style Spring Boot examples for resilience-circuitbreaker</description>
+
+    <properties>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <modules>
+        <module>spring-boot-example</module>
+        <module>redis-shared-state-example</module>
+        <module>payment-gateway-example</module>
+        <module>webhook-delivery-example</module>
+        <module>llm-provider-example</module>
+        <module>workflow-retry-example</module>
+        <module>search-query-example</module>
+    </modules>
+</project>

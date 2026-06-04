@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: webhook-delivery-example
+
+server:
+  port: 8081
+
+resilience:
+  circuitbreaker:
+    enabled: true
+    store-type: memory
+    defaults:
+      failure-count-threshold: 3
+      minimum-number-of-calls: 3
+      open-state-duration-in-secs: 30
+    health:
+      enabled: true
+    metrics:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      show-details: always

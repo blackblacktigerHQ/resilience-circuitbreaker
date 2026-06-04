@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: llm-provider-example
+
+server:
+  port: 8083
+
+resilience:
+  circuitbreaker:
+    enabled: true
+    store-type: memory
+    defaults:
+      failure-count-threshold: 100
+      minimum-number-of-calls: 4
+      slow-call-threshold-in-secs: 1
+      slow-call-rate-threshold-percentage: 50
+      open-state-duration-in-secs: 30
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics

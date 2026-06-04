@@ -22,11 +22,6 @@ public class SimulatedExternalClient {
         return "slack-ok:" + message;
     }
 
-    public String executeTemplate(String tenantId, String templateId) {
-        maybeFail("template:" + templateId);
-        return "template-ok:" + tenantId + "/" + templateId;
-    }
-
     public String createFreshdeskTicket(String subject) {
         maybeFail("freshdesk.createTicket");
         return "ticket-ok:" + subject;

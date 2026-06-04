@@ -60,6 +60,6 @@ jobs:
           echo "Publishing version $VERSION"
 
       - name: Publish to Maven Central
-        run: mvn -B -P release clean deploy -pl '!examples/spring-boot-example,!coverage' -am
+        run: mvn -B -P release clean deploy -pl '!examples,!coverage' -am
         env:
           MAVEN_OPTS: -Dgpg.passphrase=${{ secrets.GPG_PASSPHRASE }}

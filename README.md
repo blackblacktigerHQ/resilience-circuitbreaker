@@ -198,34 +198,35 @@ When `resourceId` or `tenantId` uses SpEL with bare parameter names (for example
 
 This library's parent POM and the [spring-boot-example](examples/spring-boot-example) enable this by default. Without it, SpEL resolution fails at runtime with an unknown property error.
 
-## Spring example
+## Examples
 
-The [spring-boot-example](examples/spring-boot-example) demonstrates LIVE Slack (with fallback), DRY_RUN email calibration, SpEL resource keys, and programmatic usage.
+Runnable Spring Boot examples with copy-paste `curl` walkthroughs: [examples/README.md](examples/README.md)
+
+| Example | What it demonstrates |
+|---------|---------------------|
+| [spring-boot-example](examples/spring-boot-example) | Baseline: LIVE + fallback, DRY_RUN, programmatic API |
+| [webhook-delivery-example](examples/webhook-delivery-example) | Tenant webhook isolation + DRY_RUN calibration |
+| [payment-gateway-example](examples/payment-gateway-example) | Payment provider protection + fallback |
+| [llm-provider-example](examples/llm-provider-example) | LLM slow-call thresholds + DRY_RUN |
+| [search-query-example](examples/search-query-example) | Expensive search query isolation |
+| [workflow-retry-example](examples/workflow-retry-example) | Workflow retry storm protection |
+| [redis-shared-state-example](examples/redis-shared-state-example) | Shared state across JVMs via Redis |
+
+### Quick start (baseline)
 
 ```bash
-cd examples/spring-boot-example
-docker compose up -d    # Redis for distributed state
-mvn spring-boot:run
+mvn -pl examples/spring-boot-example spring-boot:run
 ```
 
 ```bash
-# LIVE — opens circuit and returns fallback under failure simulation
 curl -X POST "http://localhost:8080/api/demo/simulate-failures?enabled=true"
 curl -X POST http://localhost:8080/api/slack/messages \
   -H "Content-Type: application/json" -d '{"message":"hello"}'
-
-# DRY_RUN — transitions state without blocking
-curl -X POST http://localhost:8080/api/email/messages \
-  -H "Content-Type: application/json" -d '{"message":"hello"}'
 ```
 
-Single JVM, no Redis:
+See [examples/spring-boot-example/README.md](examples/spring-boot-example/README.md) for the full walkthrough.
 
-```bash
-mvn -pl examples/spring-boot-example spring-boot:run -Dspring-boot.run.profiles=memory
-```
-
-## Redis example
+## Redis dependency
 
 Add Redis when multiple replicas must share circuit state:
 
@@ -247,6 +248,8 @@ resilience:
 ```
 
 Setup, key layout, Redis availability, and operations: [docs/REDIS.md](docs/REDIS.md).
+
+Multi-instance demo: [examples/redis-shared-state-example](examples/redis-shared-state-example).
 
 ## Observability
 

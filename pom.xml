@@ -41,7 +41,7 @@
         <module>resilience-circuitbreaker-redis</module>
         <module>resilience-circuitbreaker-spring</module>
         <module>resilience-circuitbreaker-spring-boot-starter</module>
-        <module>examples/spring-boot-example</module>
+        <module>examples</module>
         <module>coverage</module>
     </modules>
 
